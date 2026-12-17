@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>คนตกปลาริมทะเล</title>
+<meta name="claude:search" content="A looping vertical animation in a soft 3D cartoon style of a person fishing from a wooden pier at sunset, built with HTML, CSS, SVG and JavaScript without canvas. The angler casts, waits, gets a bite, reels in, lifts a jumping fish and drops it in a bucket while waves, gulls and glittering water move around them. Viewers can pause, turn on ocean and reel sounds, and move the pointer for a parallax camera.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6e3cf,#1b1726);--ink:light-dark(#2a2233,#f6e9dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mitr,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+#view{position:relative;flex:none}
+#stage{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:0 0;overflow:hidden;border-radius:36px;box-shadow:0 30px 60px rgba(40,20,60,.35)}
+#stage svg{display:block;width:720px;height:1280px}
+.paused *{animation-play-state:paused!important}
+
+.wv{animation:waveMove linear infinite}
+.glit{transform-box:fill-box;transform-origin:center;animation:glit 1.6s ease-in-out infinite alternate}
+.cloud{animation:drift 60s linear infinite alternate}
+.gull{animation:gull 16s linear infinite}
+.gull2{animation-duration:23s;animation-delay:-9s}
+.wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .5s ease-in-out infinite alternate}
+.ripple{transform-box:fill-box;transform-origin:center;animation:ripple 2.4s ease-out infinite}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 1s ease-out forwards}
+.drop{animation:drop .8s cubic-bezier(.3,.6,.6,1) forwards}
+.spark{transform-box:fill-box;transform-origin:center;animation:spark .9s ease-out infinite}
+
+#hud{position:absolute;left:28px;top:28px;padding:10px 20px;border-radius:22px;background:rgba(255,255,255,.75);backdrop-filter:blur(6px);font:700 28px/1.2 Mitr,sans-serif;color:#2a2233;box-shadow:0 8px 20px rgba(0,0,0,.15)}
+#hud b{color:#e0563a}
+.bubble{position:absolute;padding:8px 22px;border-radius:26px;background:#fff;font:700 40px/1.1 Mitr,sans-serif;color:#e0563a;box-shadow:0 10px 24px rgba(0,0,0,.2);transform:translate(-50%,-100%) scale(0);transform-origin:50% 120%;transition:transform .25s ease-in;pointer-events:none;white-space:nowrap}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-14px;margin-left:-10px;border:10px solid transparent;border-top:14px solid #fff;border-bottom:0}
+.bubble.show{transform:translate(-50%,-100%) scale(1);transition:transform .35s cubic-bezier(.3,1.7,.5,1)}
+
+#bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{min-height:44px;padding:8px 18px;font:500 17px/1 Mitr,sans-serif;color:#2a2233;background:#fff;border:0;border-radius:14px;box-shadow:0 4px 0 #c9b6a6,0 6px 14px rgba(0,0,0,.12);cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #c9b6a6}
+button:focus-visible{outline:4px solid #e0563a;outline-offset:2px}
+
+@keyframes waveMove{from{transform:translateX(0)}to{transform:translateX(var(--p))}}
+@keyframes glit{from{opacity:.15}to{opacity:.95}}
+@keyframes drift{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+@keyframes gull{from{transform:translate(800px,0)}to{transform:translate(-160px,-80px)}}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-.5)}}
+@keyframes ripple{from{transform:scale(.3);opacity:.8}to{transform:scale(1.6);opacity:0}}
+@keyframes ring{from{transform:scale(.2);opacity:.9}to{transform:scale(1.8);opacity:0}}
+@keyframes drop{0%{transform:translate(0,0);opacity:1}50%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),10px);opacity:0}}
+@keyframes spark{0%{transform:scale(0) rotate(0);opacity:1}100%{transform:scale(1.3) rotate(90deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.wv,.cloud,.gull,.glit{animation:none}}
+.render{padding:0;display:block;background:#000}.render #bar{display:none}.render #view{width:720px;height:1280px}.render #stage{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<div id="view">
+<div id="stage">
+<svg viewBox="0 0 720 1280" aria-label="คนยืนตกปลาบนท่าเรือไม้ริมทะเลตอนพระอาทิตย์ตก">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3f8f"/><stop offset=".45" stop-color="#c96f8e"/><stop offset=".8" stop-color="#ffb37a"/><stop offset="1" stop-color="#ffd59a"/></linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f3a37a"/><stop offset=".12" stop-color="#a87596"/><stop offset=".45" stop-color="#2f6e98"/><stop offset="1" stop-color="#123a5a"/></linearGradient>
+  <radialGradient id="sunG"><stop offset="0" stop-color="#fffbe6"/><stop offset=".55" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffb35c"/></radialGradient>
+  <radialGradient id="halo"><stop offset="0" stop-color="#fff1b8" stop-opacity=".9"/><stop offset=".4" stop-color="#ffc27a" stop-opacity=".35"/><stop offset="1" stop-color="#ff9a6a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="cloudG" cx=".4" cy=".3"><stop offset="0" stop-color="#fff3ec"/><stop offset=".7" stop-color="#f5b6b0"/><stop offset="1" stop-color="#c983a3"/></radialGradient>
+  <radialGradient id="skin" cx=".38" cy=".3" r=".75"><stop offset="0" stop-color="#ffe0c8"/><stop offset=".6" stop-color="#f2b48e"/><stop offset="1" stop-color="#c97c5c"/></radialGradient>
+  <radialGradient id="shirt" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="#5d86c9"/><stop offset="1" stop-color="#1e3463"/></radialGradient>
+  <radialGradient id="vest" cx=".35" cy=".25" r=".85"><stop offset="0" stop-color="#ffe27a"/><stop offset=".6" stop-color="#f6b532"/><stop offset="1" stop-color="#c07a12"/></radialGradient>
+  <radialGradient id="shorts" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#e6d3a2"/><stop offset="1" stop-color="#94784a"/></radialGradient>
+  <radialGradient id="boot" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#8a6242"/><stop offset="1" stop-color="#2f1f12"/></radialGradient>
+  <radialGradient id="hat" cx=".4" cy=".2" r=".9"><stop offset="0" stop-color="#fff1b8"/><stop offset=".6" stop-color="#e3c068"/><stop offset="1" stop-color="#a5802c"/></radialGradient>
+  <linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58a57"/><stop offset="1" stop-color="#8a5532"/></linearGradient>
+  <linearGradient id="woodSide" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6e3f22"/><stop offset="1" stop-color="#3a1f10"/></linearGradient>
+  <linearGradient id="post" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a1f10"/><stop offset=".35" stop-color="#9a6238"/><stop offset="1" stop-color="#2a160a"/></linearGradient>
+  <linearGradient id="bucket" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#1d5e8c"/><stop offset=".35" stop-color="#5fb3e6"/><stop offset="1" stop-color="#174a70"/></linearGradient>
+  <radialGradient id="bobR" cx=".35" cy=".3"><stop offset="0" stop-color="#ffb3a6"/><stop offset=".5" stop-color="#e5402c"/><stop offset="1" stop-color="#8e1a10"/></radialGradient>
+  <radialGradient id="bobW" cx=".35" cy=".3"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#b9c4cf"/></radialGradient>
+  <radialGradient id="rock" cx=".35" cy=".25" r=".9"><stop offset="0" stop-color="#8f8aa3"/><stop offset="1" stop-color="#2d2a3c"/></radialGradient>
+  <radialGradient id="fishG" cx=".4" cy=".3" r=".8"><stop id="f1" offset="0" stop-color="#ffb27a"/><stop id="f2" offset="1" stop-color="#d9482b"/></radialGradient>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="8"/></filter>
+  <filter id="dof" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="2.2"/></filter>
+  <filter id="dofFar" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="4"/></filter>
+</defs>
+
+<!-- far layer -->
+<g id="lyFar">
+  <rect x="-60" y="-40" width="840" height="720" fill="url(#sky)"/>
+  <circle cx="520" cy="610" r="260" fill="url(#halo)"/>
+  <g filter="url(#dofFar)" id="clouds"></g>
+  <circle cx="520" cy="612" r="70" fill="url(#sunG)"/>
+  <path d="M-60 620 L-60 560 Q20 520 90 548 Q150 500 230 540 Q280 556 300 620Z" fill="#6d4f86" filter="url(#dof)" opacity=".9"/>
+  <path d="M600 620 Q650 590 700 600 Q740 590 780 610 V620Z" fill="#7a5a8e" filter="url(#dof)"/>
+</g>
+<!-- sea layer -->
+<g id="lySea">
+  <rect x="-60" y="618" width="840" height="700" fill="url(#sea)"/>
+  <g id="glitter"></g>
+  <g id="waves"></g>
+  <g id="gulls"></g>
+</g>
+<!-- action layer -->
+<g id="lyNear">
+  <g id="far-fx"></g>
+  <g id="bobberG"><ellipse class="ripple" cx="0" cy="4" rx="26" ry="7" fill="none" stroke="#fff" stroke-width="2.5"/><ellipse class="ripple" cx="0" cy="4" rx="26" ry="7" fill="none" stroke="#fff" stroke-width="2.5" style="animation-delay:-1.2s"/>
+    <g id="bobber"><path d="M0 -20 V-8" stroke="#2a2233" stroke-width="3"/><path d="M-9 -2 A9 9 0 0 1 9 -2Z" fill="url(#bobR)"/><path d="M-9 -2 A9 9 0 0 0 9 -2Z" fill="url(#bobW)"/></g></g>
+  <path id="line" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.6"/>
+  <g id="fish" style="--f1:#ffb27a;--f2:#d9482b"><g id="fishBody">
+    <path d="M-44 0 L-66 -20 Q-62 0 -66 20Z" fill="url(#fishG)"/>
+    <ellipse cx="0" cy="0" rx="48" ry="22" fill="url(#fishG)"/>
+    <path id="fin" d="M-10 -20 Q4 -38 22 -18Z" fill="#d9482b"/>
+    <path d="M-6 4 Q4 14 14 4" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="3"/>
+    <circle cx="30" cy="-5" r="6.5" fill="#fff"/><circle cx="32" cy="-5" r="3.5" fill="#1c1420"/><circle cx="33" cy="-7" r="1.4" fill="#fff"/>
+    <path d="M46 4 q-5 3 -8 0" fill="none" stroke="#5a1a10" stroke-width="2.5" stroke-linecap="round"/>
+    <ellipse cx="6" cy="-10" rx="22" ry="5" fill="#fff" opacity=".35"/>
+  </g></g>
+  <!-- pier -->
+  <g id="pier">
+  </g>
+  <ellipse id="shadow" cx="220" cy="1032" rx="90" ry="16" fill="#1a0e08" opacity=".45" filter="url(#soft)"/>
+  <g id="bucketBack"></g>
+  <g id="hero"></g>
+  <g id="bucketFront"></g>
+  <g id="near-fx"></g>
+  <g id="rocks"></g>
+</g>
+</svg>
+<div id="hud">จับได้ <b id="count">0</b> ตัว</div>
+<div class="bubble" id="bubble">!</div>
+</div>
+</div>
+<div id="bar">
+  <button id="playBtn" type="button">❚❚ หยุด</button>
+  <button id="soundBtn" type="button">🔈 เปิดเสียง</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+
+/* =================== static scenery =================== */
+// clouds
+$('clouds').innerHTML = [[90, 240, 1], [420, 170, 1.3], [640, 330, .8], [250, 420, .7]].map(([x, y, s], i) =>
+  `<g class="cloud" style="animation-delay:${-i * 13}s"><g transform="translate(${x} ${y}) scale(${s})">
+    <ellipse cx="0" cy="10" rx="110" ry="30" fill="url(#cloudG)"/><circle cx="-40" cy="-4" r="40" fill="url(#cloudG)"/><circle cx="20" cy="-20" r="52" fill="url(#cloudG)"/><circle cx="70" cy="2" r="34" fill="url(#cloudG)"/></g></g>`).join('');
+
+// sun glitter column on the water
+$('glitter').innerHTML = Array.from({length: 90}, (_, i) => {
+  const y = 630 + Math.pow(i / 90, 1.5) * 560, spread = 20 + (y - 620) * .32;
+  const h = n => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const x = 520 + (h(i) - .5) * 2 * spread, w = (3 + (y - 620) * .035) * (.6 + h(i + 99) * .8);
+  return `<ellipse class="glit" style="animation-delay:${-(i * .37) % 1.6}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="${w.toFixed(1)}" ry="${(w * .22).toFixed(1)}" fill="#fff4c8"/>`;
+}).join('');
+
+// wave bands: further = smaller and slower (perspective)
+function wavePath(y, amp, per, h) {
+  let d = `M-60 ${y}`;
+  for (let x = -60; x < 1560; x += per) d += ` q${per / 4} ${-amp} ${per / 2} 0 t${per / 2} 0`;
+  return d + ` V${y + h} H-60Z`;
+}
+$('waves').innerHTML = [
+  [650, 2, 40, 8, '#ffd3a8', .35, 14], [690, 3, 60, 10, '#d996a6', .3, 12], [740, 5, 90, 14, '#7aa8c8', .35, 10],
+  [820, 8, 130, 22, '#4f8fbd', .35, 9], [930, 12, 180, 30, '#3a7cae', .4, 8], [1080, 18, 240, 40, '#2c6896', .45, 7], [1210, 24, 300, 80, '#1d5580', .5, 6]
+].map(([y, a, p, h, c, o, sp]) => `<path class="wv" style="--p:${-p * 2}px;animation-duration:${sp}s" d="${wavePath(y, a, p, h)}" fill="${c}" opacity="${o}"/>`).join('');
+
+// gulls
+$('gulls').innerHTML = [0, 1].map(i => `<g class="gull ${i ? 'gull2' : ''}"><g transform="translate(0 ${i ? 300 : 230}) scale(${i ? .7 : 1})">
+  <path class="wing" d="M-24 0 Q-12 -16 0 0" fill="none" stroke="#2f2440" stroke-width="5" stroke-linecap="round"/>
+  <path class="wing" d="M0 0 Q12 -16 24 0" fill="none" stroke="#2f2440" stroke-width="5" stroke-linecap="round" style="animation-delay:-.05s"/></g></g>`).join('');
+
+// wooden pier, drawn with simple perspective
+$('pier').innerHTML = `
+  ${[[30, 1040], [150, 1030], [300, 1018], [380, 1012]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="${26 - i * 2}" height="${300 - i * 40}" rx="8" fill="url(#post)"/>
+     <ellipse class="ripple" style="animation-delay:${-i * .6}s" cx="${x + 13}" cy="${y + 200 - i * 40}" rx="40" ry="9" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="2.5"/>`).join('')}
+  <path d="M-40 1060 L400 1010 L404 1034 L-40 1094Z" fill="url(#woodSide)"/>
+  <path d="M-40 1000 L340 975 L400 1010 L-40 1060Z" fill="url(#wood)"/>
+  ${Array.from({length: 9}, (_, i) => { const t = i / 9; const x1 = -40 + t * 380, y1 = 1000 - t * 25, x2 = -40 + t * 440, y2 = 1060 - t * 50; return `<path d="M${x1} ${y1} L${x2} ${y2}" stroke="#7a4a26" stroke-width="2.5" opacity=".6"/>`; }).join('')}
+  <path d="M-40 1000 L340 975" stroke="#e7b07c" stroke-width="3" opacity=".7"/>`;
+
+// bucket, in two halves so fish can drop inside
+$('bucketBack').innerHTML = `<ellipse cx="96" cy="1060" rx="58" ry="10" fill="#1a0e08" opacity=".4" filter="url(#soft)"/><ellipse cx="96" cy="968" rx="44" ry="12" fill="#0e2f48"/>`;
+$('bucketFront').innerHTML = `<path d="M52 968 L60 1050 Q96 1064 132 1050 L140 968 Q96 982 52 968Z" fill="url(#bucket)"/>
+  <path d="M52 968 Q96 982 140 968" fill="none" stroke="#9fd6f7" stroke-width="4"/><path d="M56 1000 Q96 1012 136 1000" fill="none" stroke="#174a70" stroke-width="3" opacity=".6"/>
+  <path d="M54 968 Q96 900 138 968" fill="none" stroke="#c7ced6" stroke-width="3.5"/>`;
+
+// foreground rocks with blur for depth of field
+$('rocks').innerHTML = `<g filter="url(#dof)"><path d="M520 1300 Q540 1190 620 1180 Q700 1170 760 1230 V1300Z" fill="url(#rock)"/><path d="M600 1300 Q620 1230 680 1225 Q740 1222 760 1260 V1300Z" fill="#3a3550" opacity=".7"/>
+  <path d="M520 1240 Q560 1225 600 1236" stroke="#fff" stroke-opacity=".7" stroke-width="5" fill="none" class="glit"/></g>`;
+
+/* =================== the angler =================== */
+$('hero').innerHTML = `<g id="heroLean">
+  <!-- legs & boots -->
+  <rect x="-30" y="-122" width="26" height="110" rx="13" fill="url(#skin)"/>
+  <rect x="2" y="-122" width="26" height="110" rx="13" fill="url(#skin)"/>
+  <path d="M-38 -26 Q-38 -4 -20 -2 H4 Q8 -16 -2 -28Z" fill="url(#boot)"/>
+  <path d="M-4 -28 Q-6 -2 14 -2 H44 Q52 -12 40 -20 L28 -30Z" fill="url(#boot)"/>
+  <path d="M-42 -160 Q-46 -96 -36 -88 H34 Q44 -100 36 -160Z" fill="url(#shorts)"/>
+  <!-- back arm -->
+  <path id="armB" fill="none" stroke="#a5683f" stroke-width="22" stroke-linecap="round"/>
+  <!-- torso -->
+  <rect x="-48" y="-262" width="88" height="124" rx="40" fill="url(#shirt)"/>
+  <path d="M-46 -236 Q-50 -168 -40 -150 H20 Q28 -200 18 -250 Q-20 -266 -46 -236Z" fill="url(#vest)"/>
+  <rect x="-34" y="-196" width="26" height="22" rx="6" fill="#d98e16"/><rect x="-34" y="-196" width="26" height="6" rx="3" fill="#b06e0c"/>
+  <rect x="-32" y="-232" width="22" height="16" rx="5" fill="#d98e16"/>
+  <!-- head -->
+  <rect x="-6" y="-284" width="30" height="30" rx="12" fill="#e2a07a"/>
+  <g id="head">
+    <circle cx="6" cy="-326" r="64" fill="url(#skin)"/>
+    <ellipse cx="-30" cy="-318" rx="12" ry="16" fill="#e8a07c"/><ellipse cx="-30" cy="-318" rx="6" ry="9" fill="#c97c5c"/>
+    <g id="eyes">
+      <g id="eyesOpen"><ellipse cx="34" cy="-336" rx="10" ry="13" fill="#fff"/><ellipse cx="60" cy="-337" rx="7.5" ry="11" fill="#fff"/>
+        <circle id="p1" cx="38" cy="-334" r="6" fill="#2a1d1a"/><circle id="p2" cx="63" cy="-335" r="4.6" fill="#2a1d1a"/>
+        <circle cx="40" cy="-337" r="2" fill="#fff"/><circle cx="64.5" cy="-337.5" r="1.6" fill="#fff"/></g>
+      <g id="eyesJoy" style="display:none"><path d="M24 -334 Q34 -346 44 -334 M52 -335 Q60 -345 68 -335" fill="none" stroke="#2a1d1a" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g id="eyesSquint" style="display:none"><path d="M24 -336 L44 -332 M52 -332 L68 -336" fill="none" stroke="#2a1d1a" stroke-width="4.5" stroke-linecap="round"/></g>
+    </g>
+    <path id="brows" d="M24 -356 Q34 -362 44 -356 M54 -357 Q61 -362 68 -357" fill="none" stroke="#5a3a26" stroke-width="4.5" stroke-linecap="round"/>
+    <ellipse cx="72" cy="-318" rx="15" ry="12" fill="url(#skin)"/>
+    <ellipse cx="34" cy="-306" rx="11" ry="7" fill="#f28a7a" opacity=".55"/>
+    <g id="mouthS"><path d="M40 -294 Q52 -286 62 -294" fill="none" stroke="#7a2d22" stroke-width="4" stroke-linecap="round"/></g>
+    <g id="mouthO" style="display:none"><ellipse cx="52" cy="-291" rx="7" ry="9" fill="#7a2d22"/></g>
+    <g id="mouthJ" style="display:none"><path d="M36 -298 Q52 -272 68 -298Z" fill="#7a2d22"/><path d="M42 -285 Q52 -280 62 -285 Q52 -276 42 -285Z" fill="#f2857a"/></g>
+    <g id="mouthT" style="display:none"><rect x="38" y="-300" width="26" height="12" rx="4" fill="#fff" stroke="#7a2d22" stroke-width="3"/><path d="M44 -300 V-288 M51 -300 V-288 M58 -300 V-288" stroke="#7a2d22" stroke-width="1.5"/></g>
+    <!-- bucket hat -->
+    <ellipse cx="8" cy="-372" rx="92" ry="20" fill="url(#hat)"/>
+    <path d="M-50 -372 Q-52 -436 8 -440 Q68 -436 66 -372Z" fill="url(#hat)"/>
+    <path d="M-50 -384 Q8 -372 66 -384 L66 -372 Q8 -360 -50 -372Z" fill="#c0563a"/>
+  </g>
+  <!-- rod, reel, front arm -->
+  <path id="rodBase" fill="none" stroke="#2a2233" stroke-width="7" stroke-linecap="round"/>
+  <path id="rod" fill="none" stroke="#3c3850" stroke-width="4" stroke-linecap="round"/>
+  <path id="rodHi" fill="none" stroke="#b8b4d0" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+  <g id="reel"><circle r="13" fill="#9aa3ad"/><circle r="13" fill="none" stroke="#5c6470" stroke-width="3"/><circle cx="-3" cy="-3" r="5" fill="#e4e8ec"/>
+    <g id="crank"><path d="M0 0 L0 18" stroke="#5c6470" stroke-width="4" stroke-linecap="round"/><circle cy="18" r="4" fill="#2a2233"/></g></g>
+  <path id="armF" fill="none" stroke="#c98a5e" stroke-width="22" stroke-linecap="round"/>
+  <path id="sleeveF" fill="none" stroke="#2f4d8a" stroke-width="28" stroke-linecap="round"/>
+  <circle id="handB" r="13" fill="url(#skin)"/>
+  <circle id="handF" r="14" fill="url(#skin)"/>
+</g>`;
+
+/* =================== timeline =================== */
+const LOOP = 22;
+const FEET = {x: 220, y: 1030};
+const PIVOT = {x: 64, y: -176};       // front hand in hero-local coords
+const ROD_L = 330;
+const LAND = {x: 590, y: 905};
+const SHORE = {x: 470, y: 975};
+const BUCKET = {x: 96, y: 975};
+const FISH = [['#ffb27a', '#d9482b'], ['#bfe6ff', '#3a6fa8'], ['#ffe08a', '#d98e16'], ['#c8f0c0', '#3c8a5a']];
+
+const ease = {
+  l: p => p, i: p => p * p * p, o: p => 1 - Math.pow(1 - p, 3),
+  io: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2,
+  b: p => { const c = 1.7; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); }
+};
+// piecewise keyframes: [[time, value, easeOfSegmentEndingHere]]
+function key(t, ks) {
+  if (t <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    if (t <= ks[i][0]) {
+      const [t0, v0] = ks[i - 1], [t1, v1, e = 'io'] = ks[i];
+      return v0 + (v1 - v0) * ease[e]((t - t0) / (t1 - t0 || 1));
+    }
+  }
+  return ks[ks.length - 1][1];
+}
+const K_ANG = [[0, -52], [2.1, -52], [2.65, -120, 'io'], [2.92, -26, 'i'], [4.2, -40, 'o'], [10, -40], [10.35, -60, 'o'], [14, -62], [14.7, -80, 'o'], [18.2, -80], [19, -62, 'io'], [21, -52, 'io']];
+const K_BEND = [[0, 0], [2.65, 0], [2.8, -.14, 'o'], [2.92, .14, 'o'], [3.4, 0, 'o'], [10, 0], [10.25, .5, 'o'], [14, .42], [14.6, .3], [18.2, .22], [19, 0, 'o']];
+const K_LEAN = [[0, 0], [2.1, 0], [2.65, -5, 'io'], [2.92, 7, 'i'], [3.6, 0, 'o'], [10, 0], [10.3, -10, 'o'], [14, -9], [14.7, -3, 'o'], [18.2, -3], [19, 0]];
+
+let T = 0, loopN = 0, playing = true, prevT = 0;
+const pend = {x: 0, y: 0, vx: 0, vy: 0, len: 70};
+let fishPos = {x: 0, y: 0, r: 0}, castFrom = null, tossFrom = null, jumpFrom = null;
+let count = 0;
+
+const rot = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return {x: p.x * c - p.y * s, y: p.x * s + p.y * c}; };
+const toWorld = (p, lean) => { const r = rot(p, lean); return {x: FEET.x + r.x, y: FEET.y + r.y}; };
+const set = (id, attrs) => { const e = $(id); for (const k in attrs) e.setAttribute(k, attrs[k]); };
+const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
+const fmt = n => n.toFixed(1);
+
+function update(t, dt) {
+  // ----- pose -----
+  const breathe = Math.sin(t * 2.2) * 1.2;
+  let ang = key(t, K_ANG), bend = key(t, K_BEND), lean = key(t, K_LEAN) + breathe * .4;
+  const fight = t > 10.2 && t < 14;
+  if (fight) { ang += Math.sin(t * 9) * 3 + Math.sin(t * 23) * 1.5; bend += Math.sin(t * 17) * .05; lean += Math.sin(t * 11) * 1.2; }
+  set('heroLean', {transform: `translate(${FEET.x} ${FEET.y}) rotate(${fmt(lean)})`});
+  set('head', {transform: `rotate(${fmt(t > 14.7 && t < 19 ? -6 + Math.sin(t * 6) * 3 : breathe * .6)} 6 -300)`});
+
+  // ----- rod (hero-local) -----
+  const a = ang * Math.PI / 180, dir = {x: Math.cos(a), y: Math.sin(a)}, perp = {x: -dir.y, y: dir.x};
+  const P = PIVOT, butt = {x: P.x - dir.x * 70, y: P.y - dir.y * 70};
+  const tip = {x: P.x + ROD_L * (dir.x * Math.cos(bend) + perp.x * Math.sin(bend)), y: P.y + ROD_L * (dir.y * Math.cos(bend) + perp.y * Math.sin(bend))};
+  const ctl = {x: P.x + dir.x * ROD_L * .55, y: P.y + dir.y * ROD_L * .55};
+  const rodD = `M${fmt(butt.x)} ${fmt(butt.y)} L${fmt(P.x)} ${fmt(P.y)} Q${fmt(ctl.x)} ${fmt(ctl.y)} ${fmt(tip.x)} ${fmt(tip.y)}`;
+  set('rodBase', {d: `M${fmt(butt.x)} ${fmt(butt.y)} L${fmt(P.x + dir.x * 40)} ${fmt(P.y + dir.y * 40)}`});
+  set('rod', {d: rodD}); set('rodHi', {d: rodD});
+  const reel = {x: P.x - dir.x * 34 + perp.x * 16, y: P.y - dir.y * 34 + perp.y * 16};
+  set('reel', {transform: `translate(${fmt(reel.x)} ${fmt(reel.y)})`});
+  const crank = fight ? t * 900 : (t > 14 && t < 14.7 ? t * 600 : 30);
+  set('crank', {transform: `rotate(${fmt(crank % 360)})`});
+  const hB = {x: P.x - dir.x * 52, y: P.y - dir.y * 52};
+  set('handF', {cx: fmt(P.x), cy: fmt(P.y)}); set('handB', {cx: fmt(hB.x), cy: fmt(hB.y)});
+  const shF = {x: 22, y: -234}, shB = {x: -26, y: -236};
+  set('armF', {d: `M${shF.x} ${shF.y} Q${fmt((shF.x + P.x) / 2 - 18)} ${fmt((shF.y + P.y) / 2 + 30)} ${fmt(P.x)} ${fmt(P.y)}`});
+  set('sleeveF', {d: `M${shF.x} ${shF.y} L${fmt(shF.x + (P.x - shF.x) * .22)} ${fmt(shF.y + (P.y - shF.y) * .3 + 8)}`});
+  set('armB', {d: `M${shB.x} ${shB.y} Q${fmt((shB.x + hB.x) / 2 - 10)} ${fmt((shB.y + hB.y) / 2 + 34)} ${fmt(hB.x)} ${fmt(hB.y)}`});
+  const tipW = toWorld(tip, lean);
+
+  // ----- line end: bobber / hooked fish -----
+  let end, mode;
+  if (t < 2.82 || t >= 18.2) mode = 'dangle';
+  else if (t < 3.6) mode = 'cast';
+  else if (t < 10) mode = 'float';
+  else if (t < 14) mode = 'fight';
+  else if (t < 14.7) mode = 'jump';
+  else mode = 'caught';
+
+  if (mode === 'dangle' || mode === 'caught') {
+    pend.len = mode === 'caught' ? 120 : 70;
+    const tx = tipW.x, ty = tipW.y + pend.len;
+    pend.vx += ((tx - pend.x) * 40 - pend.vx * 3.2) * dt;
+    pend.vy += ((ty - pend.y) * 40 - pend.vy * 3.2 + 30) * dt;
+    pend.x += pend.vx * dt; pend.y += pend.vy * dt;
+    // keep it on the line length
+    const dx = pend.x - tipW.x, dy = pend.y - tipW.y, d = Math.hypot(dx, dy);
+    if (d > pend.len * 1.05) { pend.x = tipW.x + dx / d * pend.len * 1.05; pend.y = tipW.y + dy / d * pend.len * 1.05; }
+    end = {x: pend.x, y: pend.y};
+    castFrom = null;
+  } else if (mode === 'cast') {
+    if (!castFrom) castFrom = {x: pend.x, y: pend.y};
+    const p = (t - 2.82) / (3.6 - 2.82);
+    end = {x: castFrom.x + (LAND.x - castFrom.x) * ease.o(p), y: castFrom.y + (LAND.y - castFrom.y) * p - 330 * 4 * p * (1 - p)};
+  } else if (mode === 'float') {
+    let y = LAND.y + Math.sin(t * 2.4) * 3;
+    if (t > 9 && t < 9.9) y += Math.max(0, Math.sin((t - 9) * Math.PI / .3)) * 10;
+    end = {x: LAND.x + Math.sin(t * .7) * 4, y};
+  } else if (mode === 'fight') {
+    const p = (t - 10) / 4;
+    end = {x: LAND.x + (SHORE.x - LAND.x) * ease.io(p) + Math.sin(t * 5) * 34, y: LAND.y + (SHORE.y - LAND.y) * p + 14 + Math.sin(t * 7) * 6};
+    jumpFrom = end;
+  } else { // jump
+    const p = (t - 14) / .7, from = jumpFrom || SHORE, to = {x: tipW.x, y: tipW.y + 120};
+    end = {x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - 240 * 4 * p * (1 - p)};
+    pend.x = end.x; pend.y = end.y; pend.vx = (to.x - from.x) / .7 * .4; pend.vy = 0;
+  }
+  if (mode !== 'dangle' && mode !== 'caught') { pend.x = end.x; pend.y = end.y; pend.vx = pend.vy = 0; }
+
+  // the line
+  const taut = mode === 'fight' || mode === 'jump' || mode === 'caught' ? 0 : mode === 'float' ? 70 : 12;
+  const mx = (tipW.x + end.x) / 2, my = (tipW.y + end.y) / 2 + taut;
+  set('line', {d: `M${fmt(tipW.x)} ${fmt(tipW.y)} Q${fmt(mx)} ${fmt(my)} ${fmt(end.x)} ${fmt(end.y)}`});
+
+  // bobber & ripples
+  const bobVisible = mode === 'dangle' && t < 18.2 || mode === 'cast' || mode === 'float' || (mode === 'dangle' && t > 19.05);
+  show('bobberG', bobVisible);
+  set('bobberG', {transform: `translate(${fmt(end.x)} ${fmt(end.y)})`});
+  [...$('bobberG').querySelectorAll('.ripple')].forEach(r => r.style.display = mode === 'float' ? '' : 'none');
+
+  // fish
+  let fishOn = false, fx = 0, fy = 0, fr = 0, fs = 1;
+  if (mode === 'jump') { fishOn = true; fx = end.x; fy = end.y; fr = -40 - (t - 14) / .7 * 410; }
+  else if (mode === 'caught') { fishOn = true; fx = end.x; fy = end.y + 20; fr = -90 + Math.atan2(pend.vx, 200) * 57 + Math.sin(t * 14) * 14; }
+  else if (t >= 18.2 && t < 19.05) {
+    if (!tossFrom) tossFrom = {x: fishPos.x, y: fishPos.y};
+    const p = (t - 18.2) / .85;
+    fishOn = true; fx = tossFrom.x + (BUCKET.x - tossFrom.x) * p; fy = tossFrom.y + (BUCKET.y - tossFrom.y) * p - 220 * 4 * p * (1 - p); fr = -90 + p * 300; fs = 1 - p * .25;
+  }
+  if (t < 18.2) tossFrom = null;
+  fishPos = {x: fx, y: fy};
+  show('fish', fishOn);
+  if (fishOn) set('fish', {transform: `translate(${fmt(fx)} ${fmt(fy)}) rotate(${fmt(fr)}) scale(${fmt(fs * .9)})`});
+  if (mode === 'fight' && Math.random() < dt * 6) splash(end.x, end.y + 4, .5, 'far-fx');
+
+  // face
+  const face = t > 9.8 && t < 10.35 ? 'surp' : fight || (t >= 14 && t < 14.7) ? 'strain' : t >= 14.7 && t < 19.2 ? 'joy' : 'calm';
+  const blink = face === 'calm' && (t % 3.7) < .12;
+  show('eyesOpen', (face === 'calm' || face === 'surp') && !blink);
+  show('eyesJoy', face === 'joy');
+  show('eyesSquint', face === 'strain' || blink);
+  show('mouthS', face === 'calm'); show('mouthO', face === 'surp'); show('mouthJ', face === 'joy'); show('mouthT', face === 'strain');
+  set('brows', {transform: face === 'surp' ? 'translate(0 -8)' : face === 'strain' ? 'translate(0 4) ' : ''});
+  const look = mode === 'float' || mode === 'fight' ? 2 : face === 'joy' ? 0 : 1;
+  set('p1', {cx: 37 + look, cy: -334 + (mode === 'float' ? 2 : 0)}); set('p2', {cx: 62 + look, cy: -335 + (mode === 'float' ? 2 : 0)});
+
+  // bubble
+  const bub = $('bubble'), head = toWorld({x: 10, y: -460}, lean);
+  bub.style.left = head.x + 'px'; bub.style.top = head.y + 'px';
+  const bText = t > 9.8 && t < 10.6 ? '!' : t > 14.9 && t < 17.8 ? 'ได้แล้ว!' : '';
+  if (bText) bub.textContent = bText;
+  bub.classList.toggle('show', !!bText);
+  return {end, tipW};
+}
+
+/* =================== effects =================== */
+function splash(x, y, size = 1, layer = 'near-fx') {
+  const g = mk('g', {transform: `translate(${fmt(x)} ${fmt(y)})`}, $(layer));
+  mk('ellipse', {class: 'ring', cx: 0, cy: 0, rx: 34 * size, ry: 9 * size, fill: 'none', stroke: '#fff', 'stroke-width': 3}, g);
+  for (let i = 0; i < 7; i++) {
+    const d = mk('circle', {class: 'drop', r: (3 + Math.random() * 3) * size, fill: '#e8f6ff'}, g);
+    d.style.setProperty('--dx', ((Math.random() - .5) * 90 * size).toFixed(0) + 'px');
+    d.style.setProperty('--dy', (-30 - Math.random() * 60 * size).toFixed(0) + 'px');
+  }
+  setTimeout(() => g.remove(), 1200);
+}
+function sparkles(x, y) {
+  const g = mk('g', {transform: `translate(${fmt(x)} ${fmt(y)})`}, $('near-fx'));
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2;
+    const s = mk('path', {class: 'spark', d: 'M0 -10 L3 -3 L10 0 L3 3 L0 10 L-3 3 L-10 0 L-3 -3Z', fill: '#fff4b0', transform: `translate(${fmt(Math.cos(a) * 70)} ${fmt(Math.sin(a) * 70)})`}, g);
+    s.style.animationDelay = (i * .12) + 's';
+  }
+  setTimeout(() => g.remove(), 2600);
+}
+
+/* =================== audio (Web Audio, opt-in) =================== */
+let ac = null, sfx, noise, soundOn = false, waveNode = null;
+function initAudio() {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  sfx = ac.createGain(); sfx.gain.value = .8; sfx.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // ocean bed: filtered noise that swells like waves
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  src.buffer = noise; src.loop = true; f.type = 'lowpass'; f.frequency.value = 520;
+  g.gain.value = .12; lfo.frequency.value = .14; lg.gain.value = .09; lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(sfx); src.start(); lfo.start();
+  waveNode = g;
+}
+function env(t, a, peak, dur) { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dur); g.connect(sfx); return g; }
+function hiss(dur, f, f2, peak, type = 'bandpass', q = 1, delay = 0) {
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), fl = ac.createBiquadFilter();
+  s.buffer = noise; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  s.connect(fl); fl.connect(env(t, .01, peak, dur)); s.start(t, Math.random()); s.stop(t + dur + .1);
+}
+function tone(f, dur, peak, type = 'sine', f2, delay = 0) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(env(t, .005, peak, dur)); o.start(t); o.stop(t + dur + .1);
+}
+const SOUNDS = {
+  whoosh: () => hiss(.4, 400, 3000, .35, 'bandpass', 1.5),
+  plop: () => { tone(500, .12, .3, 'sine', 140); hiss(.25, 1800, 600, .15); },
+  nibble: () => tone(700, .06, .15, 'sine', 300),
+  bite: () => { hiss(.5, 2400, 300, .5, 'bandpass', .8); tone(200, .3, .3, 'sine', 70); },
+  splash: () => hiss(.6, 3000, 400, .45, 'bandpass', .7),
+  joy: () => [523.3, 659.3, 784, 1046.5].forEach((f, i) => { tone(f, .3, .12, 'triangle', null, i * .09); tone(f * 2, .2, .03, 'sine', null, i * .09); }),
+  gull: () => { for (let k = 0; k < 3; k++) tone(1400, .16, .05, 'sawtooth', 900, k * .22); },
+  click: () => hiss(.02, 3500, 3000, .08, 'highpass', 1)
+};
+function play(name) { if (soundOn && ac) SOUNDS[name](); }
+const EVENTS = [[2.7, 'whoosh'], [3.6, 'plop'], [9.15, 'nibble'], [9.45, 'nibble'], [10, 'bite'], [14, 'splash'], [14.8, 'joy'], [19.05, 'splash'], [6.2, 'gull'], [16.5, 'gull']];
+
+function onCross(a, b) { // events and one-shot visuals between loop times a → b
+  for (const [at, name] of EVENTS) if (a < at && b >= at) play(name);
+  const hit = at => a < at && b >= at;
+  if (hit(3.6)) splash(LAND.x, LAND.y + 4, .7, 'far-fx');
+  if (hit(10)) splash(LAND.x, LAND.y + 4, 1.1, 'far-fx');
+  if (hit(14)) splash(jumpFrom ? jumpFrom.x : SHORE.x, SHORE.y, 1.4);
+  if (hit(14.8)) sparkles(fishPos.x, fishPos.y);
+  if (hit(19.05)) { splash(BUCKET.x, BUCKET.y - 10, .8); count++; $('count').textContent = count; }
+  if (hit(21.9)) { loopN++; const c = FISH[loopN % FISH.length]; set('f1', {'stop-color': c[0]}); set('f2', {'stop-color': c[1]}); set('fin', {fill: c[1]}); }
+  if (b > 10.4 && b < 14 && soundOn && ac && Math.floor(b * 16) !== Math.floor(a * 16)) play('click');
+}
+
+/* =================== camera & loop =================== */
+let ptr = {x: 0, y: 0}, cam = {x: 0, y: 0}, clock = 0;
+function camera(dt) {
+  cam.x += (ptr.x - cam.x) * Math.min(1, dt * 3); cam.y += (ptr.y - cam.y) * Math.min(1, dt * 3);
+  const ax = Math.sin(clock * .25) * 10 + cam.x * 22, ay = Math.sin(clock * .18) * 6 + cam.y * 12;
+  const zoom = 1.03 + Math.sin(clock * .12) * .02;
+  set('lyFar', {transform: `translate(${fmt(-ax * .15)} ${fmt(-ay * .1)})`});
+  set('lySea', {transform: `translate(${fmt(-ax * .45)} ${fmt(-ay * .35)})`});
+  set('lyNear', {transform: `translate(360 640) scale(${zoom.toFixed(4)}) translate(${fmt(-360 - ax)} ${fmt(-640 - ay)})`});
+  $('bubble').style.translate = `${fmt(-ax * zoom)}px ${fmt(-ay * zoom)}px`;
+}
+
+function advance(dt) {
+  clock += dt;
+  const nt = T + dt;
+  if (nt >= LOOP) { onCross(T, LOOP); T = nt - LOOP; onCross(-1, T); }
+  else { onCross(T, nt); T = nt; }
+  update(T, dt);
+  camera(dt);
+}
+
+const stage = $('stage');
+const RENDER = new URLSearchParams(location.search).has('render');
+pend.x = FEET.x + 200; pend.y = FEET.y - 300;
+update(0, .016); camera(.016);
+
+if (RENDER) {
+  document.body.classList.add('render');
+  const seen = new WeakSet();
+  window.renderFrame = dt => {
+    advance(dt);
+    for (const a of document.getAnimations()) {
+      if (!seen.has(a)) { seen.add(a); a.pause(); a.currentTime = 0; } else a.currentTime = (a.currentTime || 0) + dt * 1000;
+    }
+  };
+} else {
+  let last = performance.now();
+  const loop = now => {
+    const dt = Math.min(.05, (now - last) / 1000); last = now;
+    if (playing) advance(dt);
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+/* =================== controls & layout =================== */
+$('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  stage.classList.toggle('paused', !playing);
+  $('playBtn').textContent = playing ? '❚❚ หยุด' : '▶ เล่น';
+  if (ac) playing && soundOn ? ac.resume() : ac.suspend();
+});
+$('soundBtn').addEventListener('click', () => {
+  if (!ac) initAudio();
+  soundOn = !soundOn;
+  soundOn && playing ? ac.resume() : ac.suspend();
+  $('soundBtn').textContent = soundOn ? '🔊 ปิดเสียง' : '🔈 เปิดเสียง';
+});
+stage.addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect();
+  ptr.x = (e.clientX - r.left) / r.width - .5; ptr.y = (e.clientY - r.top) / r.height - .5;
+});
+stage.addEventListener('pointerleave', () => { ptr.x = ptr.y = 0; });
+
+const view = $('view');
+function fit() {
+  if (RENDER) return;
+  const s = Math.max(.2, Math.min((innerHeight - 90) / 1280, (innerWidth - 24) / 720));
+  stage.style.transform = `scale(${s})`;
+  view.style.width = 720 * s + 'px'; view.style.height = 1280 * s + 'px';
+}
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+fit();
+}
+</script>
+</body>
+</html>
