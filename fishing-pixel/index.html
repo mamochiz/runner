@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตกปลาริมทะเล พิกเซลอาร์ต</title>
+<meta name="claude:search" content="A looping vertical pixel-art animation in a retro 8-bit game style of a person fishing from a wooden pier, drawn on a 90 by 160 pixel grid with SVG, CSS and JavaScript and no canvas. The sprite casts, waits, gets a bite, reels in, lifts the fish and drops it in a bucket while pixel waves, clouds and gulls move, with chiptune sound effects. Viewers can pause and turn on sound.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#1a1c2c,#1a1c2c);--ink:#f4f4f4}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#1a1c2c;color:#f4f4f4;font:16px/1.5 system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:10px}
+#view{position:relative;flex:none}
+#stage{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:0 0;overflow:hidden;outline:8px solid #333c57;image-rendering:pixelated}
+#stage svg{display:block;width:720px;height:1280px;shape-rendering:crispEdges}
+#hud{position:absolute;left:24px;top:24px;padding:12px 14px;background:#1a1c2c;color:#ffcd75;font:24px/1 'Press Start 2P',monospace;box-shadow:0 0 0 6px #f4f4f4,0 0 0 12px #1a1c2c}
+#bar{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+button{min-height:44px;padding:10px 16px;font:12px/1 'Press Start 2P',monospace;color:#1a1c2c;background:#ffcd75;border:0;box-shadow:0 4px 0 #ef7d57,0 0 0 4px #1a1c2c;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #ef7d57,0 0 0 4px #1a1c2c}
+button:focus-visible{outline:4px solid #73eff7;outline-offset:6px}
+.render{padding:0;display:block}.render #bar{display:none}.render #view{width:720px;height:1280px}.render #stage{outline:0}
+</style>
+</head>
+<body>
+<div id="view">
+  <div id="stage">
+    <svg id="scr" viewBox="0 0 90 160" aria-label="พิกเซลอาร์ตคนยืนตกปลาบนท่าเรือ"></svg>
+    <div id="hud">FISH <span id="count">0</span></div>
+  </div>
+</div>
+<div id="bar">
+  <button id="playBtn" type="button">PAUSE</button>
+  <button id="soundBtn" type="button">SOUND OFF</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const W = 90, H = 160;
+
+/* =================== palette (16-colour retro set + browns & skin) =================== */
+const PAL = ['#1a1c2c', '#5d275d', '#b13e53', '#ef7d57', '#ffcd75', '#a7f070', '#38b764', '#257179', '#29366f', '#3b5dc9', '#41a6f6', '#73eff7', '#f4f4f4', '#94b0c2', '#566c86', '#333c57',
+             '#5a3220', '#8a4f2a', '#c2794a', '#f4c49c', '#d9966b'];
+const C = {blk: 0, pur: 1, red: 2, org: 3, yel: 4, lgr: 5, grn: 6, teal: 7, navy: 8, blu: 9, sky: 10, cyan: 11, wht: 12, gry: 13, gbl: 14, dk: 15, brD: 16, br: 17, brL: 18, sk: 19, skD: 20};
+
+/* =================== framebuffer =================== */
+const fb = new Uint8Array(W * H), bg = new Uint8Array(W * H);
+const px = (x, y, c, buf = fb) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && y >= 0 && x < W && y < H) buf[y * W + x] = c; };
+const rect = (x, y, w, h, c, buf = fb) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, c, buf); };
+function line(x0, y0, x1, y1, c, buf = fb) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (let n = 0; n < 400; n++) {
+    px(x0, y0, c, buf);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * err;
+    if (e2 >= dy) { err += dy; x0 += sx; }
+    if (e2 <= dx) { err += dx; y0 += sy; }
+  }
+}
+function quad(a, ctl, b, c, steps = 24) {
+  let prev = a;
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps, u = 1 - t;
+    const p = {x: u * u * a.x + 2 * u * t * ctl.x + t * t * b.x, y: u * u * a.y + 2 * u * t * ctl.y + t * t * b.y};
+    line(prev.x, prev.y, p.x, p.y, c); prev = p;
+  }
+}
+// sprites: strings of palette keys, '.' = transparent
+function sprite(rows, keys, x, y, {flip = false, shift = null} = {}) {
+  rows.forEach((r, j) => {
+    const sh = shift ? shift(j) : 0;
+    [...r].forEach((ch, i) => { if (ch !== '.') px(x + (flip ? r.length - 1 - i : i) + sh, y + j, keys[ch]); });
+  });
+}
+
+/* =================== static background =================== */
+const hash = n => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
+function band(y0, y1, c, buf) { for (let y = y0; y < y1; y++) for (let x = 0; x < W; x++) buf[y * W + x] = c; }
+function dither(y0, rows, c, buf) { for (let y = y0; y < y0 + rows; y++) for (let x = 0; x < W; x++) if ((x + y) % 2 === 0) buf[y * W + x] = c; }
+const HORIZON = 72;
+band(0, 22, C.blu, bg); band(22, 50, C.sky, bg); band(50, HORIZON, C.cyan, bg);
+dither(20, 3, C.blu, bg); dither(48, 3, C.sky, bg); dither(66, 3, C.wht, bg);
+band(HORIZON, 92, C.sky, bg); band(92, 124, C.blu, bg); band(124, H, C.navy, bg);
+dither(90, 3, C.sky, bg); dither(122, 3, C.blu, bg);
+for (let x = 0; x < W; x++) bg[HORIZON * W + x] = C.wht;
+// sun
+for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) { const d = x * x + y * y; if (d <= 49) px(68 + x, 24 + y, d <= 20 ? C.wht : C.yel, bg); }
+// island with palm tree and lighthouse
+for (let x = 0; x < 26; x++) { const h = Math.round(4 * Math.sin(x / 26 * Math.PI)); for (let y = 0; y < h; y++) px(x, HORIZON - 1 - y, y === h - 1 ? C.grn : C.teal, bg); }
+line(10, 67, 11, 60, C.br, bg); [[-4, 1], [-3, -1], [0, -2], [3, -1], [4, 1]].forEach(([dx, dy]) => line(11, 60, 11 + dx, 60 + dy + 1, C.grn, bg));
+rect(78, 60, 3, 12, C.wht, bg); rect(78, 63, 3, 2, C.red, bg); rect(78, 68, 3, 2, C.red, bg); rect(77, 58, 5, 2, C.yel, bg); rect(78, 56, 3, 2, C.red, bg);
+for (let x = 72; x < 90; x++) px(x, HORIZON - 1, C.yel, bg);
+// pier: posts, deck front and top planks
+for (const [x, w] of [[2, 3], [16, 3], [30, 3], [41, 2]]) { rect(x, 132, w, 28, C.brD, bg); px(x, 132, C.br, bg); for (let y = 133; y < 160; y += 3) px(x, y, C.br, bg); }
+rect(0, 128, 45, 3, C.brL, bg); rect(0, 131, 45, 2, C.br, bg); rect(0, 133, 45, 1, C.brD, bg);
+for (let x = 3; x < 45; x += 6) px(x, 129, C.br, bg);
+px(44, 128, C.br, bg);
+
+/* =================== sprites =================== */
+// angler, 16x30, facing right. Rows 0-17 (head & torso) can shift to lean.
+const BODY = [
+  '....rRRRRr......',
+  '...rRRRRRRRr....',
+  '...rRRRRRRRRRRr.',
+  '...hhssssss.....',
+  '...hsssssses....',
+  '...hsssssssss...',
+  '...hSsssssS.....',
+  '....Sssssm......',
+  '.....SsssS......',
+  '......SS........',
+  '....oYYYYYo.....',
+  '...oYYYYYYYo....',
+  '...oYYYYYYYY....',
+  '...oYYYYYYYY....',
+  '...oYYYYYYYo....',
+  '...oYYYYYYYo....',
+  '...oYYYYYYYo....',
+  '....oYYYYYo.....',
+  '....kkkkkkk.....',
+  '....ddddddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '....ddd.ddd.....',
+  '...kkkk.kkkkk...',
+  '...kkkk.kkkkk...'
+];
+const BODY_K = {r: C.red, R: C.red, h: C.brD, s: C.sk, S: C.skD, e: C.blk, m: C.pur, o: C.org, Y: C.yel, k: C.blk, d: C.dk};
+// make the cap read: darker rim on row 0/1 edges
+const FISH = [
+  '..ff......',
+  'T.ooooooo.',
+  'TToooooooEo',
+  'T.wwwwwwo.',
+];
+const FISH_PALS = [[C.gry, C.gbl], [C.yel, C.org], [C.org, C.red], [C.lgr, C.grn]];
+const HEART = ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'];
+const BANG = ['kkkkk', 'kwrwk', 'kwrwk', 'kwrwk', 'kwwwk', 'kwrwk', 'kkkkk'];
+const PLUS1 = ['.y..y', 'yyyyy', '.y..y', '....y', '....y'];
+const CLOUD = ['....wwww.....', '..wwwwwwww...', '.wwwwwwwwwwww', 'wwwwwwwwwwwww', '.ggggggggggg.'];
+const GULL = [['k...k', '.k.k.', '..k..'], ['.....', 'kk.kk', '..k..']];
+
+/* =================== timeline =================== */
+const LOOP = 22;
+const FEET = {x: 24, y: 128};
+const LAND = {x: 72, y: 110}, SHORE = {x: 56, y: 124}, BUCKET = {x: 8, y: 120};
+const ROD = 42;
+const ease = {l: p => p, i: p => p * p * p, o: p => 1 - Math.pow(1 - p, 3), io: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2};
+function key(t, ks) {
+  if (t <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) if (t <= ks[i][0]) { const [t0, v0] = ks[i - 1], [t1, v1, e = 'io'] = ks[i]; return v0 + (v1 - v0) * ease[e]((t - t0) / (t1 - t0 || 1)); }
+  return ks[ks.length - 1][1];
+}
+const K_ANG = [[0, -52], [2.1, -52], [2.65, -120, 'io'], [2.92, -26, 'i'], [4.2, -40, 'o'], [10, -40], [10.35, -60, 'o'], [14, -62], [14.7, -80, 'o'], [18.2, -80], [19, -62, 'io'], [21, -52, 'io']];
+const K_BEND = [[0, 0], [2.65, 0], [2.8, -.14, 'o'], [2.92, .14, 'o'], [3.4, 0, 'o'], [10, 0], [10.25, .5, 'o'], [14, .42], [14.6, .3], [18.2, .22], [19, 0, 'o']];
+const K_LEAN = [[0, 0], [2.1, 0], [2.65, -1, 'io'], [2.92, 1, 'i'], [3.6, 0, 'o'], [10, 0], [10.3, -2, 'o'], [14, -2], [14.7, 0, 'o']];
+
+let T = 0, playing = true, count = 0, loopN = 0;
+const pend = {x: 60, y: 80, vx: 0, vy: 0};
+let castFrom = null, tossFrom = null, jumpFrom = null, fishPos = {x: 0, y: 0};
+let parts = [], plusT = -1, clock = 0;
+const clouds = [{x: 6, y: 10, v: .6}, {x: 44, y: 34, v: .35}, {x: 70, y: 46, v: .5}];
+const gulls = [{x: 95, y: 30, v: -7, ph: 0}, {x: 140, y: 52, v: -5, ph: .5}];
+
+function splash(x, y, n = 10, power = 1) {
+  for (let i = 0; i < n; i++) parts.push({x, y, vx: (Math.random() - .5) * 30 * power, vy: -20 - Math.random() * 30 * power, life: .9, c: Math.random() < .5 ? C.wht : C.cyan});
+}
+
+function draw(t, dt) {
+  fb.set(bg);
+  // clouds and gulls
+  for (const c of clouds) { c.x -= c.v * dt; if (c.x < -14) c.x = W + 2; sprite(CLOUD, {w: C.wht, g: C.gry}, Math.round(c.x), c.y); }
+  for (const g of gulls) { g.x += g.v * dt; if (g.x < -8) g.x = W + 20 + hash(clock) * 40; sprite(GULL[Math.floor(clock * 4 + g.ph * 2) % 2], {k: C.dk}, Math.round(g.x), g.y); }
+  // moving wave glints: rows of short highlight dashes that scroll at depth-dependent speeds
+  for (let y = HORIZON + 2; y < H; y += 3) {
+    const depth = (y - HORIZON) / (H - HORIZON), period = Math.round(10 + depth * 18), len = 1 + Math.round(depth * 3);
+    const off = Math.floor(clock * (3 + depth * 10) + hash(y) * period);
+    for (let x = 0; x < W; x++) if (((x + off) % period + period) % period < len && bg[y * W + x] < C.brD) px(x, y, y < 92 ? C.cyan : y < 124 ? C.sky : C.blu);
+  }
+  // sun glitter
+  for (let i = 0; i < 14; i++) { if (Math.floor(clock * 3 + i * 7) % 3 === 0) px(60 + Math.round(hash(i) * 18), 74 + Math.round(hash(i + 9) * 40), C.wht); }
+
+  // ---- pose ----
+  const ang = key(t, K_ANG) + (t > 10.2 && t < 14 ? Math.sin(t * 9) * 3 : 0);
+  const bend = key(t, K_BEND) + (t > 10.2 && t < 14 ? Math.sin(t * 17) * .05 : 0);
+  let lean = Math.round(key(t, K_LEAN) + (t > 10.2 && t < 14 ? Math.sin(t * 11) * .6 : 0));
+  const ox = FEET.x - 7, oy = FEET.y - 30;
+  const raise = Math.max(0, Math.min(4, Math.round((-ang - 52) / 14)));
+  const hand = {x: ox + 12 + lean, y: oy + 18 - raise};
+  const a = ang * Math.PI / 180, dir = {x: Math.cos(a), y: Math.sin(a)}, perp = {x: -dir.y, y: dir.x};
+  const tip = {x: hand.x + ROD * (dir.x * Math.cos(bend) + perp.x * Math.sin(bend)), y: hand.y + ROD * (dir.y * Math.cos(bend) + perp.y * Math.sin(bend))};
+  const ctl = {x: hand.x + dir.x * ROD * .55, y: hand.y + dir.y * ROD * .55};
+  const butt = {x: hand.x - dir.x * 7, y: hand.y - dir.y * 7};
+
+  // ---- line end ----
+  let mode;
+  if (t < 2.82 || t >= 18.2) mode = 'dangle'; else if (t < 3.6) mode = 'cast'; else if (t < 10) mode = 'float';
+  else if (t < 14) mode = 'fight'; else if (t < 14.7) mode = 'jump'; else mode = 'caught';
+  let end;
+  if (mode === 'dangle' || mode === 'caught') {
+    const len = mode === 'caught' ? 15 : 9;
+    pend.vx += ((tip.x - pend.x) * 40 - pend.vx * 3.2) * dt;
+    pend.vy += ((tip.y + len - pend.y) * 40 - pend.vy * 3.2 + 4) * dt;
+    pend.x += pend.vx * dt; pend.y += pend.vy * dt;
+    const dx = pend.x - tip.x, dy = pend.y - tip.y, d = Math.hypot(dx, dy);
+    if (d > len * 1.05) { pend.x = tip.x + dx / d * len * 1.05; pend.y = tip.y + dy / d * len * 1.05; }
+    end = {x: pend.x, y: pend.y}; castFrom = null;
+  } else if (mode === 'cast') {
+    if (!castFrom) castFrom = {x: pend.x, y: pend.y};
+    const p = (t - 2.82) / .78;
+    end = {x: castFrom.x + (LAND.x - castFrom.x) * ease.o(p), y: castFrom.y + (LAND.y - castFrom.y) * p - 40 * 4 * p * (1 - p)};
+  } else if (mode === 'float') {
+    let y = LAND.y + (Math.sin(t * 2.4) > .3 ? 1 : 0);
+    if ((t > 9.1 && t < 9.25) || (t > 9.4 && t < 9.55)) y += 2;
+    end = {x: LAND.x, y};
+  } else if (mode === 'fight') {
+    const p = (t - 10) / 4;
+    end = {x: LAND.x + (SHORE.x - LAND.x) * ease.io(p) + Math.sin(t * 5) * 4, y: LAND.y + (SHORE.y - LAND.y) * p + 2};
+    jumpFrom = end;
+  } else {
+    const p = (t - 14) / .7, from = jumpFrom || SHORE, to = {x: tip.x, y: tip.y + 15};
+    end = {x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - 30 * 4 * p * (1 - p)};
+  }
+  if (mode !== 'dangle' && mode !== 'caught') { pend.x = end.x; pend.y = end.y; pend.vx = pend.vy = 0; }
+
+  // fish state
+  let fishOn = false, fx = 0, fy = 0, fishRot = 0;
+  if (mode === 'jump') { fishOn = true; fx = end.x; fy = end.y; fishRot = Math.floor((t - 14) * 10) % 4; }
+  else if (mode === 'caught') { fishOn = true; fx = end.x; fy = end.y + 2; fishRot = 3; }
+  else if (t >= 18.2 && t < 19.05) {
+    if (!tossFrom) tossFrom = {...fishPos};
+    const p = (t - 18.2) / .85;
+    fishOn = true; fx = tossFrom.x + (BUCKET.x + 2 - tossFrom.x) * p; fy = tossFrom.y + (BUCKET.y - tossFrom.y) * p - 26 * 4 * p * (1 - p); fishRot = Math.floor(p * 8) % 4;
+  }
+  if (t < 18.2) tossFrom = null;
+  fishPos = {x: fx, y: fy};
+
+  // ---- draw world objects (back to front) ----
+  // bobber in water / ripples
+  const bobOn = mode === 'cast' || mode === 'float' || (mode === 'dangle' && (t < 18.2 || t > 19.05));
+  if (mode === 'float') { const r = Math.floor(t * 2) % 2 ? 4 : 3; px(end.x - r, end.y + 1, C.wht); px(end.x + r, end.y + 1, C.wht); }
+  if (mode === 'fight') { rect(Math.round(end.x) - 2, Math.round(end.y), 4, 1, C.navy); px(end.x + (Math.floor(t * 8) % 2 ? 2 : -2), end.y - 1, C.wht); }
+  // fishing line
+  const sag = mode === 'float' ? 8 : mode === 'dangle' ? 2 : 0;
+  quad(tip, {x: (tip.x + end.x) / 2, y: (tip.y + end.y) / 2 + sag}, end, C.gry, 30);
+  if (bobOn) { px(end.x, end.y - 2, C.blk); rect(Math.round(end.x) - 1, Math.round(end.y) - 1, 2, 1, C.red); rect(Math.round(end.x) - 1, Math.round(end.y), 2, 1, C.wht); }
+  // bucket (back rim)
+  rect(BUCKET.x - 4, BUCKET.y, 9, 1, C.dk); rect(BUCKET.x - 3, BUCKET.y + 1, 7, 1, C.navy);
+  // fish (drawn before bucket front so it drops inside)
+  if (fishOn) drawFish(fx, fy, fishRot);
+  // angler
+  const face = t > 9.8 && t < 10.35 ? 'surp' : (t > 10.2 && t < 14.7) ? 'strain' : t >= 14.7 && t < 19.2 ? 'joy' : 'calm';
+  const shift = j => j <= 17 ? lean : 0;
+  // back arm
+  const shB = {x: ox + 5 + lean, y: oy + 11}, handB = {x: hand.x - dir.x * 4, y: hand.y - dir.y * 4};
+  line(shB.x, shB.y, handB.x, handB.y, C.skD); line(shB.x, shB.y + 1, handB.x, handB.y + 1, C.skD);
+  sprite(BODY, BODY_K, ox, oy, {shift});
+  // face details
+  const ex = ox + 10 + lean, ey = oy + 4;
+  const blink = face === 'calm' && (t % 3.7) < .15;
+  if (blink) px(ex, ey, C.sk);
+  if (face === 'joy') { px(ex, ey, C.sk); px(ex - 1, ey, C.blk); px(ex, ey - 1, C.blk); px(ex + 1, ey, C.blk); }
+  if (face === 'strain') { px(ex, ey, C.blk); px(ex - 1, ey - 1, C.blk); }
+  const mx = ox + 9 + lean, my = oy + 7;
+  if (face === 'surp') { px(mx, my, C.pur); px(mx, my + 1, C.pur); }
+  if (face === 'joy') { px(mx, my, C.pur); px(mx + 1, my, C.pur); px(mx, my + 1, C.red); }
+  if (face === 'strain') { px(mx - 1, my, C.wht); px(mx, my, C.wht); px(mx + 1, my, C.wht); }
+  if (face === 'strain' && Math.floor(t * 3) % 2) { px(ox + 3 + lean, oy + 2, C.cyan); px(ox + 3 + lean, oy + 3, C.cyan); }
+  // rod and reel
+  line(butt.x, butt.y, hand.x + dir.x * 5, hand.y + dir.y * 5, C.blk);
+  line(butt.x + 1, butt.y, hand.x + dir.x * 5 + 1, hand.y + dir.y * 5, C.blk);
+  quad(hand, ctl, tip, C.brD, 36);
+  const reel = {x: hand.x - dir.x * 4 + perp.x * 2, y: hand.y - dir.y * 4 + perp.y * 2};
+  rect(Math.round(reel.x) - 1, Math.round(reel.y) - 1, 3, 3, C.gry); px(reel.x, reel.y, (t > 10.2 && t < 14.7 && Math.floor(t * 12) % 2) ? C.wht : C.gbl);
+  // front arm & hands
+  const shF = {x: ox + 9 + lean, y: oy + 11};
+  line(shF.x, shF.y, shF.x + (hand.x - shF.x) * .35, shF.y + (hand.y - shF.y) * .35, C.org);
+  line(shF.x + (hand.x - shF.x) * .35, shF.y + (hand.y - shF.y) * .35, hand.x, hand.y, C.sk);
+  line(shF.x, shF.y + 1, hand.x, hand.y + 1, C.sk);
+  rect(Math.round(hand.x) - 1, Math.round(hand.y) - 1, 2, 2, C.sk); rect(Math.round(handB.x) - 1, Math.round(handB.y) - 1, 2, 2, C.skD);
+  // bucket front
+  for (let y = 0; y < 7; y++) { const w = 9 - Math.floor(y / 3); rect(BUCKET.x - 4 + Math.floor(y / 3 / 2), BUCKET.y + 1 + y, w, 1, y === 3 ? C.red : C.gry); px(BUCKET.x - 3 + Math.floor(y / 3 / 2), BUCKET.y + 1 + y, y === 3 ? C.red : C.wht); px(BUCKET.x + 3 - Math.floor(y / 3 / 2), BUCKET.y + 1 + y, y === 3 ? C.pur : C.gbl); }
+  px(BUCKET.x - 4, BUCKET.y, C.gry); px(BUCKET.x + 4, BUCKET.y, C.gry); line(BUCKET.x - 3, BUCKET.y - 2, BUCKET.x + 3, BUCKET.y - 2, C.gry);
+    // particles
+  parts = parts.filter(p => (p.life -= dt) > 0);
+  for (const p of parts) { p.vy += 70 * dt; p.x += p.vx * dt; p.y += p.vy * dt; px(p.x, p.y, p.c); }
+  // icons over the head
+  if (t > 9.8 && t < 10.6) sprite(BANG, {k: C.blk, w: C.wht, r: C.red}, ox + 6 + lean, oy - 10);
+  if (t > 15 && t < 17.8 && Math.floor(t * 4) % 4) sprite(HEART, {r: C.red}, ox + 6, oy - 8 - (Math.floor(t * 2) % 2));
+  if (plusT >= 0 && t - plusT < 1.2 && t >= plusT) sprite(PLUS1, {y: C.yel}, BUCKET.x - 2, BUCKET.y - 9 - Math.round((t - plusT) * 6));
+}
+
+let fishCols = FISH_PALS[0];
+function drawFish(x, y, rot) {
+  const k = {f: fishCols[1], T: fishCols[1], o: fishCols[0], w: C.wht, E: C.blk};
+  const rows = FISH, w = 11, h = rows.length;
+  rows.forEach((r, j) => [...r].forEach((ch, i) => {
+    if (ch === '.') return;
+    let X = i - 5, Y = j - 2;
+    if (rot === 1) [X, Y] = [-Y, X]; else if (rot === 2) [X, Y] = [-X, -Y]; else if (rot === 3) [X, Y] = [Y, -X];
+    px(x + X, y + Y, k[ch]);
+  }));
+}
+
+/* =================== framebuffer → SVG paths (one per colour, run-length rows) =================== */
+const scr = $('scr'), paths = PAL.map(col => { const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('fill', col); scr.appendChild(p); return p; });
+function present() {
+  const d = PAL.map(() => []);
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      const c = fb[y * W + x]; let n = 1;
+      while (x + n < W && fb[y * W + x + n] === c) n++;
+      d[c].push(`M${x} ${y}h${n}v1h-${n}z`);
+      x += n;
+    }
+  }
+  d.forEach((parts, i) => paths[i].setAttribute('d', parts.join('')));
+}
+
+/* =================== chiptune sound =================== */
+let ac = null, out, noise, soundOn = false;
+function initAudio() {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  out = ac.createGain(); out.gain.value = .5; out.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // soft 8-bit surf: noise through a lowpass with slow swell
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), l = ac.createOscillator(), lg = ac.createGain();
+  s.buffer = noise; s.loop = true; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = .06; l.frequency.value = .16; lg.gain.value = .05;
+  l.connect(lg); lg.connect(g.gain); s.connect(f); f.connect(g); g.connect(out); s.start(); l.start();
+}
+function beep(freq, dur, {type = 'square', vol = .15, slide, delay = 0} = {}) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.setValueAtTime(vol, t + dur * .7); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + .02);
+}
+function crunch(dur, vol = .2, delay = 0) {
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), g = ac.createGain(), f = ac.createBiquadFilter();
+  s.buffer = noise; f.type = 'highpass'; f.frequency.value = 900; g.gain.setValueAtTime(vol, t); g.gain.linearRampToValueAtTime(0, t + dur);
+  s.connect(f); f.connect(g); g.connect(out); s.start(t); s.stop(t + dur);
+}
+const SOUNDS = {
+  cast: () => beep(300, .25, {slide: 1200, vol: .1}),
+  plop: () => { beep(600, .12, {slide: 150, type: 'triangle', vol: .25}); crunch(.12, .08); },
+  nibble: () => beep(880, .05, {vol: .08}),
+  bite: () => { beep(988, .08, {vol: .12}); beep(1319, .12, {vol: .12, delay: .08}); crunch(.3, .15); },
+  tick: () => beep(1600, .02, {vol: .04}),
+  splash: () => crunch(.4, .22),
+  win: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, .1, {vol: .1, delay: i * .09})),
+  coin: () => { beep(988, .07, {vol: .1}); beep(1319, .2, {vol: .1, delay: .07}); }
+};
+const play = n => { if (soundOn && ac) SOUNDS[n](); };
+const EVENTS = [[2.7, 'cast'], [3.6, 'plop'], [9.15, 'nibble'], [9.45, 'nibble'], [10, 'bite'], [14, 'splash'], [14.8, 'win'], [19.05, 'coin']];
+
+function onCross(a, b) {
+  for (const [at, n] of EVENTS) if (a < at && b >= at) play(n);
+  const hit = at => a < at && b >= at;
+  if (hit(3.6)) splash(LAND.x, LAND.y, 8, .7);
+  if (hit(10)) splash(LAND.x, LAND.y, 12, 1);
+  if (hit(14)) splash(jumpFrom ? jumpFrom.x : SHORE.x, SHORE.y, 16, 1.3);
+  if (hit(19.05)) { splash(BUCKET.x, BUCKET.y, 6, .6); count++; $('count').textContent = count; plusT = 19.05; }
+  if (hit(21.9)) { loopN++; fishCols = FISH_PALS[loopN % FISH_PALS.length]; plusT = -1; }
+  if (b > 10.4 && b < 14 && Math.floor(b * 12) !== Math.floor(a * 12)) play('tick');
+}
+
+/* =================== loop =================== */
+function advance(dt) {
+  clock += dt;
+  const nt = T + dt;
+  if (nt >= LOOP) { onCross(T, LOOP); T = nt - LOOP; onCross(-1, T); } else { onCross(T, nt); T = nt; }
+  draw(T, dt);
+  present();
+}
+const RENDER = new URLSearchParams(location.search).has('render');
+advance(0);
+if (RENDER) {
+  document.body.classList.add('render');
+  window.renderFrame = dt => advance(dt);
+} else {
+  let last = performance.now(), acc = 0;
+  const STEP = 1 / 24;  // a retro-feeling 24 fps
+  const loop = now => {
+    acc += Math.min(.1, (now - last) / 1000); last = now;
+    if (playing) while (acc >= STEP) { advance(STEP); acc -= STEP; } else acc = 0;
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+/* =================== controls & layout =================== */
+$('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  $('playBtn').textContent = playing ? 'PAUSE' : 'PLAY';
+  if (ac) playing && soundOn ? ac.resume() : ac.suspend();
+});
+$('soundBtn').addEventListener('click', () => {
+  if (!ac) initAudio();
+  soundOn = !soundOn;
+  soundOn && playing ? ac.resume() : ac.suspend();
+  $('soundBtn').textContent = soundOn ? 'SOUND ON' : 'SOUND OFF';
+});
+const stage = $('stage'), view = $('view');
+function fit() {
+  if (RENDER) return;
+  const s = Math.max(.2, Math.min((innerHeight - 100) / 1290, (innerWidth - 30) / 730));
+  stage.style.transform = `scale(${s})`;
+  view.style.width = 720 * s + 'px'; view.style.height = 1280 * s + 'px';
+}
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+fit();
+}
+</script>
+</body>
+</html>
