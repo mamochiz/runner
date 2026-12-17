@@ -137,7 +137,7 @@ const SHOTS = [
     house(c, 760, 520, 1.5, D.mid, '#2b2618');
     person(c, 330, 640, { s: 1.7, col: D.sil, cap: true, face: 1, armUp: t < 3 ? [30, -95] : undefined });
     const peek = ease(seg(t, 2.4, 3.6));
-    const knock = (t > 4.3 && t < 4.5) || (t > 4.65 && t < 4.85);
+    const knock = (t > 4.3 && t < 4.42) || (t > 4.57 && t < 4.69);
     if (peek > 0) person(c, lerp(900, 840, peek), 520, { s: 1.3, col: '#2a2418', bun: true, hunch: -.15, armUp: [knock ? -46 : -40, knock ? -55 : -40] });
     line(c, 790, 520, 790, 380, D.mid, 9);
   }, post: { vig: .45 } },
@@ -243,7 +243,7 @@ const SHOTS = [
     windowFrame(c, [900, 120, 520][h], 110, 220, 200, '#010205', () => { sky(c, N, 320); moon(c, [980, 200, 600][h], 170, 18); });
     glow(c, [1010, 230, 630][h], 210, 400, 'rgba(110,140,190,.08)');
     const kx = [420, 820, 300][h];
-    const knock = (t > k0 && t < k0 + .12) || (t > k0 + .3 && t < k0 + .42);
+    const knock = (t > k0 && t < k0 + .1) || (t > k0 + .27 && t < k0 + .37);
     if (h === 0) { person(c, 380, 700, { s: 1.9, col: '#010205', sitting: true, armUp: [knock ? 40 : 35, knock ? 10 : -10] }); person(c, 640, 700, { s: 1.4, col: '#010205', sitting: true, armUp: [-20, -95] }); person(c, 600, 700, { s: 1, col: '#010205', sitting: true }); }
     if (h === 1) { person(c, 780, 700, { s: 2.2, col: '#010205', sitting: true, hunch: .1, armUp: [knock ? 40 : 35, knock ? 10 : -10] }); }
     if (h === 2) { person(c, 340, 700, { s: 2, col: '#010205', sitting: true, armUp: [knock ? 40 : 35, knock ? 10 : -10] }); person(c, 700, 700, { s: 2, col: '#010205', sitting: true, bun: true, armUp: [-30, -110] }); person(c, 660, 700, { s: 1.2, col: '#010205', sitting: true }); }
@@ -509,7 +509,7 @@ const SHOTS = [
       micStand(c, 380, 500, 1.4, false, 1.3);
       if (t < 3.15) fill(c, 'rgba(200,215,240,.5)');
     }
-    const kn = (t > .4 && t < .55) || (t > .7 && t < .85);
+    const kn = (t > .4 && t < .5) || (t > .64 && t < .74);
     const raise = !sm && t > 2.2 ? -150 * ease(seg(t, 2.2, 2.9)) : 0;
     hand(c, 1080, (kn ? 505 : 470) + raise, 1.7, '#161e30', Math.PI);
   } },
