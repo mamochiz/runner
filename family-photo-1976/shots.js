@@ -21,7 +21,7 @@ function darkroom(c, t, o = {}) {
   // clock
   clockFace(c, 760, 120, 44, o.hh ?? 2, o.mm ?? 7, o.sec);
   // father's framed photo
-  fillR(c, '#2a211a', 560, 120, 110, 86, 3); c.drawImage(photoCanvas('father'), 568, 128, 94, 70);
+  fillR(c, '#2a211a', 560, 120, 110, 86, 3); photoImg(c, 'father', 568, 128, 94, 70);
   // drying line + prints
   ln(c, -50, 250, W + 50, 262, '#1c1814', 2);
   (o.prints || []).forEach(([id, x, dev]) => { fillR(c, '#151210', x + 34, 246, 12, 16); print(c, id, x, 262, 80, 56, dev ?? 1, 0, { shadow: false }); });
@@ -45,7 +45,7 @@ function office(c, t, o = {}) {
 }
 function deskTop(c, y) { fillR(c, '#5a3b26', -200, y, W + 400, H - y + 200); fillR(c, '#6b4a32', -200, y, W + 400, 16); }
 function rustBox(c, x, y, s) { fillR(c, '#6e4b33', x - 90 * s, y - 60 * s, 180 * s, 60 * s, 4); fillR(c, '#7d5a3e', x - 94 * s, y - 70 * s, 188 * s, 16 * s, 4); for (let i = 0; i < 9; i++) circ(c, x - 80 * s + rnd(i) * 160 * s, y - 50 * s + rnd(i + 3) * 40 * s, 6 * s, 'rgba(150,80,30,.6)'); }
-function stripes(c, k = 1) { c.save(); c.globalCompositeOperation = 'multiply'; c.globalAlpha = .55 * k; for (let i = 0; i < 40; i++) fillR(c, '#3b2a1c', -200, i * 26 - 100 + i * 4, W + 400, 10); c.restore(); }
+function stripes(c, k = 1) { c.push(); c.blend = 'multiply'; c.alpha = .55 * k; for (let i = 0; i < 40; i++) fillR(c, '#3b2a1c', -200, i * 26 - 100 + i * 4, W + 400, 10); c.pop(); }
 function library(c, t) {
   fillR(c, '#1f2a24', -300, -300, W + 600, H + 600);
   for (let s = 0; s < 4; s++) { fillR(c, '#2b3830', 0, 80 + s * 120, W, 12); for (let i = 0; i < 50; i++) fillR(c, ['#3f5246', '#56604a', '#4a4232', '#334038'][i % 4], i * 26, 30 + s * 120, 20, 50); }
@@ -54,8 +54,8 @@ function library(c, t) {
 function microReader(c, x, y, s, t, content) {
   fillR(c, '#3a3d36', x - 260 * s, y - 230 * s, 520 * s, 380 * s, 20 * s);
   fillR(c, '#0c120e', x - 230 * s, y - 205 * s, 460 * s, 300 * s, 6);
-  c.save(); c.beginPath(); c.rect(x - 230 * s, y - 205 * s, 460 * s, 300 * s); c.clip(); content(); c.restore();
-  c.save(); c.globalCompositeOperation = 'multiply'; fillR(c, '#a8e0b0', x - 230 * s, y - 205 * s, 460 * s, 300 * s); c.restore();
+  c.push(); c.clipRect(x - 230 * s, y - 205 * s, 460 * s, 300 * s); content(); c.pop();
+  c.push(); c.blend = 'multiply'; fillR(c, '#a8e0b0', x - 230 * s, y - 205 * s, 460 * s, 300 * s); c.pop();
   glow(c, x, y - 55 * s, 300 * s, 'rgba(160,240,180,.15)');
   fillR(c, '#2b2e28', x - 300 * s, y + 150 * s, 600 * s, 40 * s, 8); circ(c, x + 220 * s, y + 120 * s, 22 * s, '#20231e'); ln(c, x + 220 * s, y + 120 * s, x + 220 * s + Math.cos(t * 3) * 18 * s, y + 120 * s + Math.sin(t * 3) * 18 * s, '#8a8f82', 4 * s);
 }
@@ -70,7 +70,7 @@ function street(c, t, o = {}) {
   fillR(c, '#0a0b0e', cx - 60, 360, 60, 34); fillR(c, '#0a0b0e', cx + 10, 360, 60, 34);
   circ(c, cx - 100, 462, 26, '#050506'); circ(c, cx + 100, 462, 26, '#050506');
   if (o.cig) { circ(c, cx + 20, 378, 3, C.orange); glow(c, cx + 20, 378, 26 * o.cig, 'rgba(255,138,42,.7)'); }
-  if (o.lights) { c.save(); c.globalAlpha = o.lights; c.globalCompositeOperation = 'lighter'; poly(c, [[cx - 170, 420], [cx - 170, 440], [-300, 720], [-300, 200]], 'rgba(240,235,210,.35)'); glow(c, cx - 170, 430, 90, 'rgba(255,250,230,.9)'); c.restore(); }
+  if (o.lights) { c.push(); c.alpha = o.lights; c.blend = 'screen'; poly(c, [[cx - 170, 420], [cx - 170, 440], [-300, 720], [-300, 200]], 'rgba(240,235,210,.35)'); glow(c, cx - 170, 430, 90, 'rgba(255,250,230,.9)'); c.pop(); }
 }
 
 // ---------- the shots ----------
@@ -81,7 +81,7 @@ const SHOTS = [
   draw(c, t, p, S) { // ripples of developer under the safelight
     cam(c, lerp(2.4, 1.8, ease(p)), 640, 380);
     fillR(c, '#2b201b', 0, 0, W, H); tray(c, 260, 220, 760, 330, '#2b201b', t);
-    for (let i = 0; i < 6; i++) { const r = (t * 50 + i * 70) % 400; c.strokeStyle = `rgba(255,255,255,${.12 * (1 - r / 400)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(640, 385, r, r * .4, 0, 0, 7); c.stroke(); }
+    for (let i = 0; i < 6; i++) { const r = (t * 50 + i * 70) % 400; c.ring(640, 385, r, r * .4, `rgba(255,255,255,${.12 * (1 - r / 400)})`, 2); }
     safelight(c);
   } },
 { sc: 1, cam: 'Close-up: ที่คีบยกภาพขึ้นจากน้ำยา', amb: { drip: .4, clock: .35, room: .2 },
@@ -107,12 +107,12 @@ const SHOTS = [
   draw(c, t, p) {
     fillR(c, '#050403', 0, 0, W, H);
     const a = ease(seg(t, .4, 1.8)) * (1 - seg(t, 5, 6));
-    c.globalAlpha = a; glow(c, 640, 320, 360, 'rgba(179,36,27,.35)');
+    c.alpha = a; glow(c, 640, 320, 360, 'rgba(179,36,27,.35)');
     txt(c, 'ภาพถ่ายครอบครัว', 640, 290, 72, '#efe6d2', 'center', 600);
     txt(c, 'ที่หายไปหนึ่งคน', 640, 380, 72, '#efe6d2', 'center', 600);
     ln(c, 560, 446, 720, 446, C.red, 3); txt(c, '1 9 7 6', 640, 486, 26, '#b9ad98', 'center', 400, 'Chakra Petch');
     txt(c, 'เรื่องนี้เป็นเรื่องแต่ง', 640, 640, 15, '#6f665a');
-    c.globalAlpha = 1;
+    c.alpha = 1;
   } },
 // ===== Scene 2 =====
 { sc: 2, cam: 'Wide: ห้องทำงาน แสงเย็นลอดมู่ลี่', amb: { blinds: .5, clock: .2 },
@@ -168,9 +168,9 @@ const SHOTS = [
   seq: [{ a: 'sfx_steps', g: .3 }, { w: 3 }], tail: 0,
   draw(c, t, p) {
     office(c, t); deskTop(c, 520); rustBox(c, 640, 590, 1);
-    c.globalAlpha = 1 - seg(p, .3, .7); body(c, 'doc', lerp(820, 1180, ease(seg(p, .05, .7))), 820, .62, { walk: t * 4, blink: blink(t, 1) }); c.globalAlpha = 1;
+    c.alpha = 1 - seg(p, .3, .7); body(c, 'doc', lerp(820, 1180, ease(seg(p, .05, .7))), 820, .62, { walk: t * 4, blink: blink(t, 1) }); c.alpha = 1;
     backOf(c, 'anon', 330, 420, 1.2); stripes(c, .6);
-    c.fillStyle = `rgba(10,6,4,${.55 * ease(p)})`; c.fillRect(-300, -300, W + 600, H + 600);
+    veil(c, `rgba(10,6,4,${.55 * ease(p)})`);
   } },
 { sc: 3, grow: 2, cam: 'Wide: กลางคืน อานนท์เปิดไฟแดงในห้องมืด 23:40', amb: { clock: .35, drip: .25 },
   seq: [{ w: .5 }, { a: 'sfx_switch', g: .8 }, { w: 3 }], tail: 0,
@@ -179,7 +179,7 @@ const SHOTS = [
     darkroom(c, t, { hh: 23, mm: 40 });
     body(c, 'anon', 560, 780, .72, { blink: blink(t), look: -.3 });
     safelight(c);
-    c.fillStyle = `rgba(0,0,0,${1 - ease(seg(t, .6, 2.2)) * .9})`; c.fillRect(-300, -300, W + 600, H + 600);
+    veil(c, `rgba(0,0,0,${1 - ease(seg(t, .6, 2.2)) * .9})`);
   } },
 { sc: 3, cam: 'High Angle: โต๊ะไฟ', amb: { drone: .25, clock: .25 },
   seq: [{ w: .6 }, { v: 'n3_1' }, { w: .4 }, { v: 'n3_2' }], tail: .6,
@@ -204,7 +204,7 @@ const SHOTS = [
       cam(c, 1.1, 640, 360, -.1);
       fillR(c, '#0c0a08', -300, -300, W + 600, H + 600); glow(c, 640, 760, 700, 'rgba(235,240,245,.35)');
       bust(c, 'anon', 640, 330, 1.5, { blink: blink(t), brow: 6, look: .2 });
-      c.save(); c.globalCompositeOperation = 'multiply'; const g = c.createLinearGradient(0, 100, 0, 720); g.addColorStop(0, 'rgba(20,16,12,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-300, -300, W + 600, H + 600); c.restore();
+      shadeV(c, 'rgba(20,16,12,.85)', 'rgba(255,255,255,0)', 100, 720);
     } else { // macro: the cigarette burn on frame 7
       cam(c, lerp(1, 1.4, seg(t, S.m.v + 2.2, S.d)), 640, 360);
       fillR(c, '#e9ecef', 0, 0, W, H); negative(c, 7, 140, 120, 1000, 666); burnHole(c, 140 + 1000 * 530 / 720, 120 + 666 * 170 / 480, 50);
@@ -217,7 +217,7 @@ const SHOTS = [
     cam(c, 1.3, 640, 380, Math.sin(t * 1.6) * .015);
     fillR(c, '#2b201b', -300, -300, W + 600, H + 600); tray(c, 200, 180, 880, 440, '#2b201b', t);
     print(c, 1, 360, 240, 560, 370, 0, -.03);
-    for (let i = 0; i < 4; i++) { const r = (t * 40 + i * 90) % 360; c.strokeStyle = `rgba(255,255,255,${.1 * (1 - r / 360)})`; c.lineWidth = 2; c.beginPath(); c.ellipse(640, 420, r, r * .4, 0, 0, 7); c.stroke(); }
+    for (let i = 0; i < 4; i++) { const r = (t * 40 + i * 90) % 360; c.ring(640, 420, r, r * .4, `rgba(255,255,255,${.1 * (1 - r / 360)})`, 2); }
     tongs(c, 820, 330 + Math.sin(t * 1.6) * 10, 1.8);
     safelight(c);
   } },
@@ -270,9 +270,9 @@ const SHOTS = [
     const on = t > .5 ? 1 : 0;
     fillR(c, '#2a2420', 170, 60, 40, 560); fillR(c, '#3a332b', 120, 600, 1040, 40, 4);
     fillR(c, '#2e2823', 380, 60, 520, 150, 20); fillR(c, '#1d1915', 560, 210, 160, 70, 8);
-    if (on) { c.save(); c.globalAlpha = .18 + .04 * Math.sin(t * 9); poly(c, [[580, 280], [700, 280], [1000, 600], [280, 600]], '#fff3dc'); c.restore();
-      c.save(); c.globalAlpha = ease(seg(t, .6, 3)); negative(c, 3, 340, 450, 600, 150); c.restore(); }
-    fillR(c, '#efe8da', 330, 440, 620, 170, 2); if (on) { c.save(); c.globalAlpha = ease(seg(t, .6, 3)) * .9; negative(c, 3, 340, 450, 600, 150); c.restore(); }
+    if (on) { c.push(); c.alpha = .18 + .04 * Math.sin(t * 9); poly(c, [[580, 280], [700, 280], [1000, 600], [280, 600]], '#fff3dc'); c.pop();
+      c.push(); c.alpha = ease(seg(t, .6, 3)); negative(c, 3, 340, 450, 600, 150); c.pop(); }
+    fillR(c, '#efe8da', 330, 440, 620, 170, 2); if (on) { c.push(); c.alpha = ease(seg(t, .6, 3)) * .9; negative(c, 3, 340, 450, 600, 150); c.pop(); }
     safelight(c, .7);
   } },
 { grow: 1, sc: 5, cam: 'Insert: แว่นขยายเลื่อนผ่านภาพที่ 3', amb: { drone: .3, clock: .3 },
@@ -281,7 +281,7 @@ const SHOTS = [
     fillR(c, '#0e0b09', 0, 0, W, H); glow(c, 640, 360, 600, 'rgba(255,255,255,.18)');
     print(c, 3, 160, 70, 960, 600, 1, 0);
     const mx = lerp(300, 640, ease(p)), my = lerp(520, 230, ease(p));
-    c.save(); c.beginPath(); c.arc(mx, my, 110, 0, 7); c.clip(); c.translate(mx, my); c.scale(1.8, 1.8); c.translate(-mx, -my); print(c, 3, 160, 70, 960, 600, 1, 0, { shadow: false }); c.restore();
+    c.push(); c.clipEll(mx, my, 110, 110); c.move(mx, my); c.zoom(1.8); c.move(-mx, -my); print(c, 3, 160, 70, 960, 600, 1, 0, { shadow: false }); c.pop();
     magnifier(c, mx, my, 110);
   } },
 { sc: 5, grow: 2, cam: 'Insert: ภาพที่ 3 ทั้งใบ — เด็กสองคนเล่นหมากรุก → หน้าต่างบานเกล็ด', amb: { drone: .3, clock: .25 },
@@ -321,7 +321,7 @@ const SHOTS = [
   draw(c, t, p) {
     cam(c, lerp(1, 1.25, ease(p)), 640, 420);
     fillR(c, '#100c0a', 0, 0, W, H); print(c, 4, 160, 60, 960, 640, 1, 0);
-    const k = seg(t, .6, 3); [[160, 292], [270, 292], [380, 292], [470, 292], [580, 292]].forEach(([x, y], i) => { if (k * 5 > i) { c.strokeStyle = 'rgba(255,240,200,.8)'; c.lineWidth = 3; c.beginPath(); c.ellipse(160 + 38 + x * 1.233, 60 + 26 + y * 1.233, 50, 18, 0, 0, 7); c.stroke(); } });
+    const k = seg(t, .6, 3); [[160, 292], [270, 292], [380, 292], [470, 292], [580, 292]].forEach(([x, y], i) => { if (k * 5 > i) { c.ring(160 + 38 + x * 1.233, 60 + 26 + y * 1.233, 50, 18, 'rgba(255,240,200,.8)', 3); } });
     safelight(c, .8);
   } },
 { sc: 6, grow: 2.5, cam: 'Close-up: นิ้วอานนท์นับจานทีละใบ แล้วนับคน', amb: { drip: .3, clock: .35 },
@@ -332,7 +332,7 @@ const SHOTS = [
     const X = x => 198 + x * 1.2267, Y = y => 98 + y * 1.1733;
     const plates = [160, 270, 380, 470, 580].map(x => [X(x), Y(292)]), heads = [[160, 180], [270, 180], [380, 210], [470, 210]].map(([x, y]) => [X(x), Y(y)]);
     const a = seg(p, .05, .5) * 5, b = seg(p, .55, .9) * 4;
-    plates.forEach(([x, y], i) => { if (a > i) { txt(c, String(i + 1), x, y - 34, 30, '#ffe7b0', 'center', 600, 'Chakra Petch'); c.strokeStyle = 'rgba(255,231,176,.8)'; c.lineWidth = 3; c.beginPath(); c.ellipse(x, y, 46, 16, 0, 0, 7); c.stroke(); } });
+    plates.forEach(([x, y], i) => { if (a > i) { txt(c, String(i + 1), x, y - 34, 30, '#ffe7b0', 'center', 600, 'Chakra Petch'); c.ring(x, y, 46, 16, 'rgba(255,231,176,.8)', 3); } });
     heads.forEach(([x, y], i) => { if (b > i) txt(c, String(i + 1), x, y - 60, 30, '#ff9a8a', 'center', 600, 'Chakra Petch'); });
     const cur = p < .52 ? plates[Math.min(4, Math.floor(a))] : heads[Math.min(3, Math.floor(b))];
     hand(c, cur[0] + 30, cur[1] + 60, 1.1, C.skinA, -2.2);
@@ -349,25 +349,25 @@ const SHOTS = [
     fillR(c, '#5a5446', 590, 420, 100, 140); for (let i = 0; i < 4; i++) fillR(c, '#a39b86', 220 - i * 20, 560 + i * 18, 840 + i * 40, 18);
     txt(c, 'หอจดหมายเหตุ', 640, 140, 28, '#5a5446', 'center', 600);
     body(c, 'anon', lerp(380, 600, ease(p)), 700, .42, { walk: t * 5 });
-    c.globalAlpha = 1 - seg(p, .6, 1); fillR(c, 'rgba(0,0,0,.5)', 40, 40, 300, 56, 4); txt(c, 'เช้าวันรุ่งขึ้น', 190, 78, 30, '#f3ecdd', 'center', 600); c.globalAlpha = 1;
+    c.alpha = 1 - seg(p, .6, 1); fillR(c, 'rgba(0,0,0,.5)', 40, 40, 300, 56, 4); txt(c, 'เช้าวันรุ่งขึ้น', 190, 78, 30, '#f3ecdd', 'center', 600); c.alpha = 1;
   } },
 { sc: 6, cam: 'Wide: หอจดหมายเหตุ เครื่องอ่านไมโครฟิล์ม', amb: { room: .25 },
   seq: [{ a: 'sfx_microfilm', g: .7 }, { w: .8 }, { v: 'n6_2' }], tail: .6,
   draw(c, t, p) {
     cam(c, 1 + p * .05, 640, 360);
     library(c, t);
-    microReader(c, 760, 330, .9, t, () => { c.drawImage(photoCanvas('paper'), 760 - 207 - ((t * 40) % 200), 330 - 185, 600, 400); });
+    microReader(c, 760, 330, .9, t, () => { photoImg(c, 'paper', 760 - 207 - ((t * 40) % 200), 330 - 185, 600, 400); });
     blurLayer(c, 0, () => {}); backOf(c, 'anon', 330, 470, 1.4);
-    c.save(); c.globalCompositeOperation = 'multiply'; fillR(c, '#b8d8bc', 0, 0, W, H); c.restore();
+    c.push(); c.blend = 'multiply'; fillR(c, '#b8d8bc', 0, 0, W, H); c.pop();
   } },
 { sc: 6, grow: 2, cam: 'Close-up: วงล้อไมโครฟิล์มหมุน หน้าข่าวเลื่อนผ่าน', amb: { room: .25 },
   seq: [{ a: 'sfx_microfilm', g: .6 }, { w: 4 }], tail: 0,
   draw(c, t, p) {
     fillR(c, '#0c120e', 0, 0, W, H);
     const off = (1 - ease(p)) * 2400;
-    c.save(); c.beginPath(); c.rect(140, 60, 1000, 600); c.clip();
-    for (let i = -1; i < 5; i++) c.drawImage(photoCanvas('paper'), 140 - off + i * 1020, 60, 1000, 600);
-    c.restore(); c.save(); c.globalCompositeOperation = 'multiply'; fillR(c, '#a8e0b0', 0, 0, W, H); c.restore();
+    c.push(); c.clipRect(140, 60, 1000, 600);
+    for (let i = -1; i < 5; i++) photoImg(c, 'paper', 140 - off + i * 1020, 60, 1000, 600);
+    c.pop(); c.push(); c.blend = 'multiply'; fillR(c, '#a8e0b0', 0, 0, W, H); c.pop();
     circ(c, 1160, 620, 60, '#20231e'); ln(c, 1160, 620, 1160 + Math.cos(t * 6 * (1 - p)) * 50, 620 + Math.sin(t * 6 * (1 - p)) * 50, '#8a8f82', 8);
   } },
 { grow: 1, sc: 6, cam: 'Close-up: จอไมโครฟิล์ม ย่อหน้าสุดท้าย', amb: { room: .25, drone: .15 },
@@ -375,9 +375,9 @@ const SHOTS = [
   draw(c, t, p, S) {
     const k = ease(seg(t, 0, S.m.doc));
     cam(c, lerp(1, 1.8, k), 640, lerp(360, 600, k));
-    fillR(c, '#0c120e', 0, 0, W, H); c.drawImage(photoCanvas('paper'), 100, 40, 1080, 720);
-    if (t > S.m.doc) { c.strokeStyle = 'rgba(200,40,30,.8)'; c.lineWidth = 4; c.strokeRect(190, 685, 900, 52); }
-    c.save(); c.globalCompositeOperation = 'multiply'; fillR(c, '#a8e0b0', 0, 0, W, H); c.restore();
+    fillR(c, '#0c120e', 0, 0, W, H); photoImg(c, 'paper', 100, 40, 1080, 720);
+    if (t > S.m.doc) { c.box(190, 685, 900, 52, 'rgba(200,40,30,.8)', 4); }
+    c.push(); c.blend = 'multiply'; fillR(c, '#a8e0b0', 0, 0, W, H); c.pop();
   } },
 // ===== Scene 7 =====
 { sc: 6, grow: 1.5, cam: 'Medium: อานนท์นั่งนิ่งหน้าจอ แสงเขียวซีด', amb: { room: .25, drone: .2 },
@@ -387,7 +387,7 @@ const SHOTS = [
     blurLayer(c, 5, c2 => library(c2, t));
     bust(c, 'anon', 640, 320, 1.35, { blink: blink(t, 2), brow: 5, look: .1 });
     glow(c, 640, 330, 380, 'rgba(160,240,180,.18)');
-    c.save(); c.globalCompositeOperation = 'multiply'; fillR(c, '#b8d8bc', -300, -300, W + 600, H + 600); c.restore();
+    c.push(); c.blend = 'multiply'; fillR(c, '#b8d8bc', -300, -300, W + 600, H + 600); c.pop();
   } },
 { sc: 7, grow: 2, cam: 'Wide: กลางคืน อานนท์กลับมาที่โต๊ะไฟ', amb: { drone: .25, clock: .3 },
   seq: [{ a: 'sfx_steps', g: .25 }, { w: 3 }], tail: 0,
@@ -397,7 +397,7 @@ const SHOTS = [
     fillR(c, '#2a2420', 380, 620, 20, 100); fillR(c, '#2a2420', 880, 620, 20, 100);
     const k = ease(seg(p, 0, .6));
     body(c, 'anon', lerp(-100, 640, k), 900, .82, { walk: k < 1 ? t * 5 : undefined, blink: blink(t), look: .1 });
-    c.save(); c.globalCompositeOperation = 'multiply'; const g = c.createLinearGradient(0, 0, 0, 720); g.addColorStop(0, 'rgba(10,8,6,.9)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-300, -300, W + 600, H + 600); c.restore();
+    shadeV(c, 'rgba(10,8,6,.9)', 'rgba(255,255,255,0)', 0, 720);
   } },
 { grow: 1, sc: 7, cam: 'High Angle: โต๊ะไฟ รอยเทปกาว', amb: { drone: .3, clock: .3 },
   seq: [{ a: 'sfx_tape', g: .8 }, { w: .8 }, { v: 'n7_1' }, { w: .5 }, { v: 'n7_2' }], tail: .5,
@@ -412,7 +412,7 @@ const SHOTS = [
     const seq = ['3', '8', '5', '6', '9', '7'], k = seg(t, .4, S.d - 1.6);
     txt(c, 'ลำดับตามเลขขอบฟิล์ม', 640, 170, 34, '#3b2d22', 'center', 600);
     seq.forEach((s, i) => { if (k * 6 > i) txt(c, s + (i < 5 ? '  →' : ''), 230 + i * 150, 330, 76, '#1f2a44', 'center', 600, 'Chakra Petch'); });
-    if (k > .99) { c.strokeStyle = '#8a2a20'; c.lineWidth = 4; c.beginPath(); c.ellipse(640, 330, 520, 80, 0, 0, 7); c.stroke(); }
+    if (k > .99) { c.ring(640, 330, 520, 80, '#8a2a20', 4); }
     vignette(c, .45);
   } },
 // ===== Scene 8 =====
@@ -423,7 +423,7 @@ const SHOTS = [
     fillR(c, '#0c0a08', -300, -300, W + 600, H + 600); glow(c, 640, 760, 700, 'rgba(235,240,245,.35)');
     bust(c, 'anon', 640, 330, 1.5, { blink: blink(t, 3), brow: 4, look: -.3 });
     fillR(c, '#d8d0bf', 330, 560, 320, 200, 3); txt(c, '3 → 8 → 5 → 6 → 9 → 7', 490, 640, 28, '#1f2a44', 'center', 600, 'Chakra Petch');
-    c.save(); c.globalCompositeOperation = 'multiply'; const g = c.createLinearGradient(0, 100, 0, 720); g.addColorStop(0, 'rgba(20,16,12,.85)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(-300, -300, W + 600, H + 600); c.restore();
+    shadeV(c, 'rgba(20,16,12,.85)', 'rgba(255,255,255,0)', 100, 720);
   } },
 { sc: 8, grow: 2.5, cam: 'Static Wide: ภาพหกใบตากเรียงบนเชือกตามเลขขอบฟิล์ม', amb: { drip: .5, drone: .25 },
   seq: [{ w: .5 }, { a: 'sfx_clip', g: .6 }, { w: .9 }, { a: 'sfx_clip', g: .5 }, { w: 3 }], tail: 0,
@@ -524,7 +524,7 @@ const SHOTS = [
   draw(c, t, p, S) {
     darkroom(c, t, { hh: 2, mm: 7, prints: [[3, 200], [5, 320], [6, 440], [8, 560]] });
     const ring = t > S.m.ring && t < S.m.ring + 4 && Math.sin(t * 40) > 0;
-    if (ring) { c.save(); c.translate(1030, 400); c.rotate(Math.sin(t * 60) * .05); c.translate(-1030, -400); rotaryPhone(c, 1030, 440, .7); c.restore(); }
+    if (ring) { c.push(); c.move(1030, 400); c.turn(Math.sin(t * 60) * .05); c.move(-1030, -400); rotaryPhone(c, 1030, 440, .7); c.pop(); }
     body(c, 'anon', 560, 760, .7, { blink: blink(t), look: .8 });
     safelight(c);
   } },
@@ -615,10 +615,10 @@ const SHOTS = [
     fillR(c, '#120e0b', -300, -300, W + 600, H + 600); fillR(c, '#2b231c', -300, 600, W + 600, 300);
     fillR(c, '#2a2420', 170, 60, 40, 560); fillR(c, '#3a332b', 120, 600, 1040, 40, 4);
     fillR(c, '#2e2823', 380, 60, 520, 150, 20); fillR(c, '#1d1915', 560, 210, 160, 70, 8);
-    c.save(); c.globalAlpha = .2; poly(c, [[580, 280], [700, 280], [1000, 600], [280, 600]], '#fff3dc'); c.restore();
-    fillR(c, '#efe8da', 330, 440, 620, 170, 2); c.save(); c.globalAlpha = .85; negative(c, 7, 340, 450, 600, 150); c.restore();
+    c.push(); c.alpha = .2; poly(c, [[580, 280], [700, 280], [1000, 600], [280, 600]], '#fff3dc'); c.pop();
+    fillR(c, '#efe8da', 330, 440, 620, 170, 2); c.push(); c.alpha = .85; negative(c, 7, 340, 450, 600, 150); c.pop();
     const hx = 640 + Math.sin(t * 2.2) * 120, hy = 380 + Math.cos(t * 1.7) * 30;
-    c.save(); c.globalAlpha = .55; ell(c, hx + 60, 520, 90, 40, '#000'); c.restore(); hand(c, hx, hy, 1.4, C.skinA, -.3);
+    c.push(); c.alpha = .55; ell(c, hx + 60, 520, 90, 40, '#000'); c.pop(); hand(c, hx, hy, 1.4, C.skinA, -.3);
     safelight(c, .7);
   } },
 { sc: 12, grow: 2, cam: 'Insert: ภาพทดลองหลายแผ่น ค่อยๆ ชัดขึ้นทีละใบ', amb: { drone: .3, drip: .25 },
@@ -674,17 +674,17 @@ const SHOTS = [
   seq: [{ w: .8 }, { v: 'n13_1' }, { w: .6 }, { v: 'n13_2' }], tail: .6,
   draw(c, t, p) {
     cam(c, lerp(1.25, 1.05, ease(p)), 640, 360);
-    fillR(c, '#3a332b', 0, 0, W, H); fillR(c, '#2a211a', 300, 80, 680, 520, 4); c.drawImage(photoCanvas('father'), 320, 100, 640, 480);
-    if (t < 1.2) { c.globalAlpha = 1 - seg(t, .2, 1.2); print(c, 9, 300, 80, 680, 520, 1, 0, { shadow: false }); c.globalAlpha = 1; }
+    fillR(c, '#3a332b', 0, 0, W, H); fillR(c, '#2a211a', 300, 80, 680, 520, 4); photoImg(c, 'father', 320, 100, 640, 480);
+    if (t < 1.2) { c.alpha = 1 - seg(t, .2, 1.2); print(c, 9, 300, 80, 680, 520, 1, 0, { shadow: false }); c.alpha = 1; }
     safelight(c, .7);
   } },
 { sc: 13, grow: 2, cam: 'Split: แผลเป็นสองภาพ — เด็กหนุ่มปี 1976 | พ่อของอานนท์', amb: { drone: .25 },
   seq: [{ w: 4 }], tail: 0,
   draw(c, t, p) {
     fillR(c, '#0c0a08', 0, 0, W, H); const a = ease(seg(p, 0, .3)), b = ease(seg(p, .25, .55));
-    c.globalAlpha = a; photoCrop(c, 9, 270, 110, 180, 150, 40, 80, 580, 484); c.globalAlpha = b; photoCrop(c, 'father', 290, 180, 140, 117, 660, 80, 580, 484); c.globalAlpha = 1;
+    c.alpha = a; photoCrop(c, 9, 270, 110, 180, 150, 40, 80, 580, 484); c.alpha = b; photoCrop(c, 'father', 290, 180, 140, 117, 660, 80, 580, 484); c.alpha = 1;
     ln(c, 640, 60, 640, 600, '#e8dcc0', 4);
-    if (p > .6) { c.globalAlpha = seg(p, .6, .8); c.strokeStyle = 'rgba(220,60,40,.9)'; c.lineWidth = 4; c.beginPath(); c.ellipse(40 + (329 - 270) * 580 / 180, 80 + (173 - 110) * 484 / 150, 60, 50, 0, 0, 7); c.stroke(); c.beginPath(); c.ellipse(660 + (339 - 290) * 580 / 140, 80 + (227 - 180) * 484 / 117, 60, 50, 0, 0, 7); c.stroke(); c.globalAlpha = 1; }
+    if (p > .6) { c.alpha = seg(p, .6, .8); c.ring(40 + (329 - 270) * 580 / 180, 80 + (173 - 110) * 484 / 150, 60, 50, 'rgba(220,60,40,.9)', 4); c.ring(660 + (339 - 290) * 580 / 140, 80 + (227 - 180) * 484 / 117, 60, 50, 'rgba(220,60,40,.9)', 4); c.alpha = 1; }
     txt(c, 'ภาพที่ 9 · ปี 1976', 330, 640, 24, '#e8dcc0'); txt(c, 'พ่อ · ร้านศรีสวัสดิ์ภาพสี', 950, 640, 24, '#e8dcc0');
     safelight(c, .45);
   } },
@@ -713,7 +713,7 @@ const SHOTS = [
     for (let r = 0; r < 3; r++) { fillR(c, '#3b2f25', 60, 180 + r * 170, 620, 16); for (let i = 0; i < 6; i++) { const x = 90 + i * 98; if ((i + r) % 3 === 2) { fillR(c, '#2a2420', x, 110 + r * 170, 70, 70, 30); fillR(c, '#c98b3e', x + 8, 130 + r * 170, 54, 14); } else { fillR(c, '#4a3a2c', x + 10, 80 + r * 170, 50, 100, 8); fillR(c, '#5e4a38', x + 22, 60 + r * 170, 26, 24, 4); fillR(c, '#d8cdb5', x + 14, 120 + r * 170, 42, 30); } } }
     hand(c, 880, 420, 1.6, C.skinD, Math.PI * .9); fillR(c, LOOK.doc.suit, 920, 380, 400, 90, 20);
     cig(c, 760, 400, 1.6, t); glow(c, 760, 400, 220, 'rgba(255,138,42,.15)');
-    for (let i = 0; i < 6; i++) { const y = 380 - ((t * 30 + i * 40) % 260); c.globalAlpha = .25 * (1 - (380 - y) / 260); circ(c, 838 + Math.sin(y * .05 + i) * 16, y, 14 + (380 - y) * .06, '#cfc8bc'); } c.globalAlpha = 1;
+    for (let i = 0; i < 6; i++) { const y = 380 - ((t * 30 + i * 40) % 260); c.alpha = .25 * (1 - (380 - y) / 260); circ(c, 838 + Math.sin(y * .05 + i) * 16, y, 14 + (380 - y) * .06, '#cfc8bc'); } c.alpha = 1;
     safelight(c);
   } },
 { sc: 14, cam: 'Reverse OTS: จากด้านหลังคุณหมอ มองไปที่อานนท์', amb: { drone: .3 },
@@ -752,7 +752,7 @@ const SHOTS = [
     fillR(c, '#0e0b09', 0, 0, W, H); fillR(c, '#e9ecef', 100, 300, 1100, 420, 6); glow(c, 640, 500, 600, 'rgba(255,255,255,.2)');
     filmStrip(c, 160, 380, 960, 120, [3, 5, 6, 8, 9], {});
     fillR(c, '#6b4a32', 100, 280, 1100, 24); cig(c, 640, 290, 1.3, t);
-    c.globalAlpha = 1 - seg(t, 0, 2.5); body(c, 'doc', 1000 + t * 60, 900, .5, { walk: t * 4 }); c.globalAlpha = 1;
+    c.alpha = 1 - seg(t, 0, 2.5); body(c, 'doc', 1000 + t * 60, 900, .5, { walk: t * 4 }); c.alpha = 1;
   } },
 // ===== Scene 15 =====
 { sc: 14, grow: 1.5, cam: 'Medium: อานนท์ยืนลำพัง ควันบุหรี่ยังลอยค้าง', amb: { drone: .3 },
@@ -760,7 +760,7 @@ const SHOTS = [
   draw(c, t, p) {
     blurLayer(c, 4, c2 => darkroom(c2, t, { prints: [[9, 760, 1]] }));
     bust(c, 'anon', 640, 320, 1.3, { blink: blink(t, 2), sad: 1, brow: 5, look: .4 });
-    for (let i = 0; i < 8; i++) { const y = 700 - ((t * 20 + i * 60) % 600); c.globalAlpha = .12; circ(c, 940 + Math.sin(y * .02 + i) * 30, y, 20 + (700 - y) * .05, '#cfc8bc'); } c.globalAlpha = 1;
+    for (let i = 0; i < 8; i++) { const y = 700 - ((t * 20 + i * 60) % 600); c.alpha = .12; circ(c, 940 + Math.sin(y * .02 + i) * 30, y, 20 + (700 - y) * .05, '#cfc8bc'); } c.alpha = 1;
     safelight(c);
   } },
 { sc: 15, grow: 1.5, cam: 'Close-up: อานนท์ดับบุหรี่ที่เหลือ', amb: { drip: .3, clock: .3 },
@@ -771,7 +771,7 @@ const SHOTS = [
     const k = ease(seg(p, .2, .6));
     ln(c, 560, 390, 620, 388, '#e8e0d2', 8); circ(c, 622, 388, 6 * (1 - k), C.orange); glow(c, 622, 388, 60 * (1 - k), 'rgba(255,138,42,.6)');
     hand(c, lerp(760, 640, k), lerp(240, 360, k), 1.5, C.skinA, -2);
-    if (k > .9) for (let i = 0; i < 4; i++) { const y = 370 - ((t * 25 + i * 30) % 120); c.globalAlpha = .2 * (1 - (370 - y) / 120); circ(c, 630 + Math.sin(y * .1 + i) * 8, y, 8, '#cfc8bc'); } c.globalAlpha = 1;
+    if (k > .9) for (let i = 0; i < 4; i++) { const y = 370 - ((t * 25 + i * 30) % 120); c.alpha = .2 * (1 - (370 - y) / 120); circ(c, 630 + Math.sin(y * .1 + i) * 8, y, 8, '#cfc8bc'); } c.alpha = 1;
   } },
 { grow: 1.5, sc: 15, cam: 'Close-up: ปลายม้วน เลข 36', amb: { drip: .3, clock: .35 },
   seq: [{ w: 3.4 }], tail: 0,
@@ -811,7 +811,7 @@ const SHOTS = [
   draw(c, t, p, S) {
     if (t > S.m.flash + .15) { fillR(c, '#000', 0, 0, W, H); return; }
     fillR(c, '#3a332b', 0, 0, W, H); for (let i = 0; i < 14; i++) fillR(c, i % 2 ? '#352e27' : '#3d362e', i * 100 - 50, 0, 100, H);
-    fillR(c, '#1a1612', 760, 60, 360, 300); c.save(); c.beginPath(); c.rect(760, 60, 360, 300); c.clip(); fillR(c, '#050403', 760, 60, 360, 300); tallShadow(c, 950, 420, 1.1, seg(t, 1.2, S.m.flash - 1)); c.restore();
+    fillR(c, '#1a1612', 760, 60, 360, 300); c.push(); c.clipRect(760, 60, 360, 300); fillR(c, '#050403', 760, 60, 360, 300); tallShadow(c, 950, 420, 1.1, seg(t, 1.2, S.m.flash - 1)); c.pop();
     ln(c, 940, 60, 940, 360, '#1a1612', 8); ln(c, 760, 210, 1120, 210, '#1a1612', 8);
     fillR(c, '#2b231c', 0, 520, W, 300); tray(c, 260, 540, 300, 110, '#2b201b', t);
     bust(c, 'anon', 420, 330, 1.1, { blink: blink(t), look: .2, sad: .4 });
@@ -820,5 +820,5 @@ const SHOTS = [
   } },
 { sc: 16, cam: 'จอดำ', amb: {},
   seq: [{ w: .8 }, { v: 'n16_1' }, { w: 3 }, { v: 'n16_2' }], tail: 3.4,
-  draw(c, t, p, S) { fillR(c, '#000', 0, 0, W, H); if (t > S.d - 2.6) { c.globalAlpha = seg(t, S.d - 2.6, S.d - 1.2); txt(c, 'ภาพถ่ายครอบครัวที่หายไปหนึ่งคน', 640, 360, 40, '#8b8579', 'center', 400); c.globalAlpha = 1; } } },
+  draw(c, t, p, S) { fillR(c, '#000', 0, 0, W, H); if (t > S.d - 2.6) { c.alpha = seg(t, S.d - 2.6, S.d - 1.2); txt(c, 'ภาพถ่ายครอบครัวที่หายไปหนึ่งคน', 640, 360, 40, '#8b8579', 'center', 400); c.alpha = 1; } } },
 ];

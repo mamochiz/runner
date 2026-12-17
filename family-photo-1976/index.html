@@ -12,7 +12,8 @@
 <body>
 <div id="app">
   <div id="stage">
-    <canvas id="cv" width="1280" height="720"></canvas>
+    <svg id="cv" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"><defs id="sdefs"></defs><g id="frame" clip-path="url(#stageclip)"></g></svg>
+    <div id="grain"></div>
     <div id="hud">
       <div id="shotTag"></div>
       <div id="desc"></div>
@@ -42,6 +43,7 @@
     </div>
   </div>
 </div>
+<script src="svg.js"></script>
 <script src="draw.js"></script>
 <script src="photos.js"></script>
 <script src="lines.js"></script>

@@ -1,6 +1,8 @@
 // ===== Player: layout from real clip lengths, Web Audio mix + lip-sync, subtitles =====
 {
-const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+// the stage is an <svg>: static defs (filters + the 1976 photos as symbols) and one <g> rebuilt every frame
+const stage = document.getElementById('cv'), frameG = document.getElementById('frame'), pen = new Pen();
+document.getElementById('sdefs').innerHTML = STATIC_DEFS + PHOTO_DEFS() + '<clipPath id="stageclip"><rect width="1280" height="720"/></clipPath>';
 const $ = id => document.getElementById(id);
 const AMB_SRC = { clock: 'sfx_clock', drip: 'sfx_drip', blinds: 'sfx_blinds', wind: 'sfx_wind', drone: '#drone', room: '#room' };
 let AC, master, musBus, buffers = {}, chains = {}, active = new Set(), ambs = {}, lipNodes = {}, talking = 0;
@@ -163,13 +165,13 @@ function frame() {
   requestAnimationFrame(frame);
   if (started) { step(); tickSubs(); updateLips(); }
   const s = SHOTS[idx], d = s.d || 6, t = started ? Math.max(0, AC.currentTime - shotStart) : 1.5, p = clamp(t / d);
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  ctx.save(); try { s.draw(ctx, t, p, { m: s.m || {}, d }); } catch (err) { console.error(err); } ctx.restore();
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  grain(ctx, .07); vignette(ctx, .55);
+  const c = pen.reset(); c.rect(0, 0, W, H, '#000');
+  c.push(); try { s.draw(c, t, p, { m: s.m || {}, d }); } catch (err) { console.error(err); } while (c.st.length) c.pop();
+  vignette(c, .55); // film grain is a CSS overlay
   const nx = SHOTS[idx + 1];
-  if (nx && nx.sc !== s.sc && d - t < .4) { ctx.fillStyle = `rgba(0,0,0,${1 - (d - t) / .4})`; ctx.fillRect(0, 0, W, H); }
-  if (idx > 0 && SHOTS[idx - 1].sc !== s.sc && t < .4) { ctx.fillStyle = `rgba(0,0,0,${1 - t / .4})`; ctx.fillRect(0, 0, W, H); }
+  if (nx && nx.sc !== s.sc && d - t < .4) c.rect(0, 0, W, H, `rgba(0,0,0,${f2(1 - (d - t) / .4)})`);
+  if (idx > 0 && SHOTS[idx - 1].sc !== s.sc && t < .4) c.rect(0, 0, W, H, `rgba(0,0,0,${f2(1 - t / .4)})`);
+  frameG.innerHTML = c.svg();
   if (started) { const sg = $('timeline').children[idx]; if (sg) sg.firstChild.style.width = p * 100 + '%'; $('clock').textContent = `${fmt(s.start + t)} / ${fmt(total)}`; }
 }
 buildUI(); updateUI(); requestAnimationFrame(frame);
