@@ -179,6 +179,7 @@ button[aria-pressed=false]{opacity:.6}
 @keyframes shakeX{50%{margin-left:-10px}}
 @keyframes flash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
 @keyframes pop{from{transform:scale(0)}to{transform:scale(1)}}
+.render{padding:0;display:block;background:#000}.render #bar,.render #prog{display:none}.render #view{width:720px;height:1280px}.render #stage{border:0;border-radius:0;box-shadow:none}
 @media (prefers-reduced-motion:reduce){#s2 .cam,#s1 .spark,#s8 .rays{animation:none!important}}
 </style>
 </head>
@@ -654,8 +655,10 @@ const BPM = 104, STEP = 60 / BPM / 4;
 let music = null, nextStep = 0, stepN = 0, musicOn = false;
 function scheduleMusic() {
   if (!ctx || !musicOn || ctx.state !== 'running') return;
-  while (nextStep < now() + .12) {
-    const L = LEVELS[music], s = stepN % 16, t = nextStep;
+  while (nextStep < now() + .12) { musicStep(nextStep, stepN, LEVELS[music]); nextStep += STEP; stepN++; }
+}
+function musicStep(t, n, L) {
+    const s = n % 16, stepN = n;
     if (L) {
       if (L.dum.includes(s)) { tone('sine', 110, t, .32, .55, musicBus, {f2: 55}); hiss(t, .05, {type: 'lowpass', f: 500, peak: .15, dest: musicBus}); }
       if (L.tek.includes(s)) hiss(t, .06, {type: 'highpass', f: 2500, peak: .22, a: .002, dest: musicBus});
@@ -667,8 +670,50 @@ function scheduleMusic() {
       if (L.mel === 1 && m >= 0) tone('triangle', hz(m + 10), t, .22, .13, musicBus);
       if (L.mel === 2 && m >= 0 && s % 4 === 0) tone('sine', hz(m + 10), t, .7, .08, musicBus);
     }
-    nextStep += STEP; stepN++;
+}
+
+/* ----- offline mix: the whole 60 s soundtrack rendered to a WAV (used for the MP4 export) ----- */
+async function offlineMix() {
+  const SR = 48000;
+  ctx = new OfflineAudioContext(2, SR * END, SR);
+  master = ctx.createGain(); master.gain.value = .9; master.connect(ctx.destination);
+  musicBus = ctx.createGain(); musicBus.connect(master);
+  sfxBus = ctx.createGain(); sfxBus.gain.value = .7; sfxBus.connect(master);
+  noiseBuf = ctx.createBuffer(1, SR * 2, SR);
+  const nd = noiseBuf.getChannelData(0);
+  for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+  const mg = musicBus.gain;
+  mg.setValueAtTime(.3, 0);
+  for (let i = 0; i < SHOTS.length; i++) {
+    const st = SHOTS[i].start;
+    mg.setValueAtTime(i === 7 ? .42 : .3, st);
+    if (i === 5) mg.setValueAtTime(0, st + 3.55);
+    if (i === 8) mg.setTargetAtTime(0, st + 5.2, .4);
+    shotBus = ctx.createGain(); shotBus.connect(sfxBus);
+    SHOT_SFX[i](st + .02);
+    const buf = await ctx.decodeAudioData(await (await fetch(`audio/shot${i + 1}.mp3`)).arrayBuffer());
+    const src = ctx.createBufferSource(); src.buffer = buf; src.connect(master); src.start(st + SHOTS[i].narr);
   }
+  let n = 0;
+  for (let t = .05; t < END; t += STEP, n++) {
+    const i = SHOTS.findLastIndex(x => x.start <= t);
+    musicStep(t, n, LEVELS[SHOT_MUSIC[i]]);
+  }
+  const out = await ctx.startRendering();
+  const L = out.getChannelData(0), R = out.getChannelData(1), len = out.length;
+  const wav = new DataView(new ArrayBuffer(44 + len * 4));
+  const str = (o, x) => [...x].forEach((c, k) => wav.setUint8(o + k, c.charCodeAt(0)));
+  str(0, 'RIFF'); wav.setUint32(4, 36 + len * 4, true); str(8, 'WAVEfmt ');
+  wav.setUint32(16, 16, true); wav.setUint16(20, 1, true); wav.setUint16(22, 2, true);
+  wav.setUint32(24, SR, true); wav.setUint32(28, SR * 4, true); wav.setUint16(32, 4, true); wav.setUint16(34, 16, true);
+  str(36, 'data'); wav.setUint32(40, len * 4, true);
+  for (let i = 0; i < len; i++) {
+    wav.setInt16(44 + i * 4, Math.max(-1, Math.min(1, L[i])) * 32767, true);
+    wav.setInt16(46 + i * 4, Math.max(-1, Math.min(1, R[i])) * 32767, true);
+  }
+  const bytes = new Uint8Array(wav.buffer); let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 /* ----- per-shot sound design (offsets in seconds from shot start) ----- */
@@ -687,6 +732,7 @@ const SHOT_SFX = [
 /* =========================================================
    TIMELINE
    ========================================================= */
+const RENDER = new URLSearchParams(location.search).has('render');
 let T = 0, cur = -1, playing = false, started = false, narrStarted = false, labelShown = false, ended = false;
 const label = $('label'), sub = $('sub'), clock = $('clock'), stage = $('stage');
 
@@ -720,7 +766,7 @@ function step(dt) {
   const local = T - SHOTS[i].start;
   if (!narrStarted && local >= SHOTS[i].narr) {
     narrStarted = true;
-    const a = narr[i]; a.currentTime = 0; a.play().catch(() => {});
+    if (!RENDER) { const a = narr[i]; a.currentTime = 0; a.play().catch(() => {}); }
     sub.textContent = SHOTS[i].text; sub.classList.add('show');
   }
   if (!labelShown && local >= SHOTS[i].at && SHOTS[i].label) { labelShown = true; label.className = 'show ' + (SHOTS[i].style || ''); }
@@ -797,10 +843,26 @@ function fit() {
   view.style.width = 736 * s + 'px'; view.style.height = 1296 * s + 'px';
 }
 const ro = new ResizeObserver(fit); ro.observe(document.body);
-fit();
-enterShot(0);
-stage.classList.add('paused');
-requestAnimationFrame(loop);
+if (RENDER) {
+  document.body.classList.add('render');
+  $('start').classList.add('hide');
+  const seen = new WeakSet();
+  enterShot(0);
+  // advance the timeline and every CSS animation by exactly dt seconds
+  window.renderFrame = dt => {
+    if (T < END) step(dt);
+    for (const a of document.getAnimations()) {
+      if (!seen.has(a)) { seen.add(a); a.pause(); a.currentTime = 0; }
+      else a.currentTime = (a.currentTime || 0) + dt * 1000;
+    }
+  };
+  window.offlineMix = offlineMix;
+} else {
+  fit();
+  enterShot(0);
+  stage.classList.add('paused');
+  requestAnimationFrame(loop);
+}
 }
 </script>
 </body>
