@@ -93,7 +93,7 @@ const SHOTS = [
     safelight(c);
   } },
 { sc: 1, cam: 'Slow Zoom Out เผยห้องมืดทั้งห้อง', amb: { drip: .35, clock: .4, room: .2, drone: .15 },
-  seq: [{ w: .5 }, { v: 'n1_4' }], tail: 2.2,
+  seq: [{ w: .5 }, { v: 'n1_4' }], tail: 1.4,
   draw(c, t, p) {
     cam(c, lerp(1.6, 1, ease(p)), 640, 420);
     darkroom(c, t, { prints: [[3, 300, 1], [1, 420, 1]] });
@@ -101,7 +101,7 @@ const SHOTS = [
     safelight(c);
   } },
 { sc: 1, title: 1, cam: 'Title card', amb: { drone: .25 },
-  seq: [{ w: 6 }], tail: 0,
+  seq: [{ w: 4.6 }], tail: 0,
   draw(c, t, p) {
     fillR(c, '#050403', 0, 0, W, H);
     const a = ease(seg(t, .4, 1.8)) * (1 - seg(t, 5, 6));
@@ -311,7 +311,7 @@ const SHOTS = [
   } },
 // ===== Scene 11 =====
 { sc: 11, cam: 'POV: แง้มม่าน มองถนนหน้าบ้าน', amb: { wind: .25, room: .1 },
-  seq: [{ w: 1.2, m: 'cig' }, { a: 'sfx_engine', g: .8, m: 'eng' }, { w: .6 }, { v: 'n11_1' }, { a: 'sfx_gravel', g: .7, m: 'go' }, { w: 2.6 }], tail: 0,
+  seq: [{ w: 1.2, m: 'cig' }, { a: 'sfx_engine', g: .45, m: 'eng' }, { w: .6 }, { v: 'n11_1' }, { a: 'sfx_gravel', g: .7, m: 'go' }, { w: 2.6 }], tail: 0,
   draw(c, t, p, S) {
     const go = seg(t, S.m.go, S.m.go + 3);
     street(c, t, { cig: t < S.m.eng ? seg(t, .2, 1) : 0, lights: t > S.m.eng ? Math.min(1, (t - S.m.eng) * 3) : 0, carX: lerp(760, -400, ease(go)) });
@@ -405,7 +405,7 @@ const SHOTS = [
     cig(c, 1010, 430, 1, t);
   } },
 { sc: 14, cam: 'บุหรี่บนขอบโต๊ะไฟ คุณหมอเดินออกไป', amb: { drone: .3 },
-  seq: [{ a: 'sfx_steps', g: .8 }, { w: 1.2 }, { v: 'd14_7', fx: 'far' }], tail: 2,
+  seq: [{ a: 'sfx_steps', g: .25 }, { w: 1.2 }, { v: 'd14_7', fx: 'far' }], tail: 2,
   draw(c, t, p) {
     cam(c, 1.2, 640, 400);
     fillR(c, '#0e0b09', 0, 0, W, H); fillR(c, '#e9ecef', 100, 300, 1100, 420, 6); glow(c, 640, 500, 600, 'rgba(255,255,255,.2)');
