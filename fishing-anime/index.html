@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตกปลาริมทะเล สไตล์อนิเมะ</title>
+<meta name="claude:search" content="A looping vertical animation in Japanese anime style of a spiky-haired young angler fishing from a wooden pier on a bright summer evening, made with HTML, CSS, SVG and JavaScript without canvas. Cel-shaded art, towering clouds, lens flare and sparkling sea frame anime effects such as focus lines, speed lines, sweat drops, star-shaped sparkling eyes and Japanese sound-effect lettering. Viewers can pause, turn on sound and move the pointer for parallax.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;700&family=Dela+Gothic+One&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff0ff,#121a33);--ink:light-dark(#1f2440,#e6efff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Mitr,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+#view{position:relative;flex:none}
+#stage{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:0 0;overflow:hidden;border-radius:36px;box-shadow:0 30px 60px rgba(20,40,90,.35)}
+#stage svg{display:block;width:720px;height:1280px}
+.paused *{animation-play-state:paused!important}
+
+.wv{animation:waveMove linear infinite}
+.streak{animation:streak linear infinite}
+.tw{transform-box:fill-box;transform-origin:center;animation:tw 1.4s ease-in-out infinite alternate}
+.cloud{animation:drift 50s ease-in-out infinite alternate}
+.rays{transform-origin:560px 600px;animation:spin 80s linear infinite}
+.flare{animation:flare 4s ease-in-out infinite alternate}
+.gull{animation:gull 15s linear infinite}
+.gull2{animation-duration:21s;animation-delay:-8s}
+.wing{transform-box:fill-box;transform-origin:50% 100%;animation:flap .45s ease-in-out infinite alternate}
+.ripple{transform-box:fill-box;transform-origin:center;animation:ripple 2.2s ease-out infinite}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring .9s ease-out forwards}
+.drop{animation:drop .8s cubic-bezier(.3,.6,.6,1) forwards}
+.spark{transform-box:fill-box;transform-origin:center;animation:spark 1s ease-out forwards}
+.hem{transform-box:fill-box;transform-origin:0 0;animation:hem .6s ease-in-out infinite alternate}
+.hairtip{transform-box:fill-box;transform-origin:100% 100%;animation:hairtip .8s ease-in-out infinite alternate}
+#speed path{animation:speedL .25s linear infinite}
+
+#hud{position:absolute;left:28px;top:28px;padding:10px 22px;border-radius:999px;background:#fff;border:4px solid #1f2440;font:700 28px/1.2 Mitr,sans-serif;color:#1f2440;transform:rotate(-2deg)}
+#hud b{color:#ff4d6d}
+.bubble{position:absolute;padding:10px 24px;background:#fff;border:4px solid #1f2440;border-radius:30px;font:700 40px/1.1 Mitr,sans-serif;color:#ff4d6d;transform:translate(-50%,-100%) scale(0);transform-origin:50% 120%;transition:transform .2s ease-in;pointer-events:none;white-space:nowrap}
+.bubble::after{content:"";position:absolute;left:46%;bottom:-18px;border:10px solid transparent;border-top:16px solid #1f2440;border-bottom:0}
+.bubble.show{transform:translate(-50%,-100%) scale(1);transition:transform .3s cubic-bezier(.3,1.8,.5,1)}
+.sfx{position:absolute;font:400 76px/1 'Dela Gothic One',Mitr,sans-serif;color:#fff;-webkit-text-stroke:7px #1f2440;paint-order:stroke fill;letter-spacing:-2px;transform:translate(-50%,-50%) rotate(var(--r,-8deg)) scale(0);pointer-events:none;white-space:nowrap;text-shadow:6px 6px 0 #ff4d6d}
+.sfx.show{animation:sfxIn .3s cubic-bezier(.3,1.8,.5,1) forwards}
+.sfx.small{font-size:50px;-webkit-text-stroke:5px #1f2440;text-shadow:4px 4px 0 #3fa9ff}
+
+#bar{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+button{min-height:44px;padding:8px 18px;font:500 17px/1 Mitr,sans-serif;color:#1f2440;background:#fff;border:3px solid #1f2440;border-radius:14px;box-shadow:3px 3px 0 #1f2440;cursor:pointer}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #1f2440}
+button:focus-visible{outline:4px solid #ff4d6d;outline-offset:2px}
+
+@keyframes waveMove{from{transform:translateX(0)}to{transform:translateX(var(--p))}}
+@keyframes streak{from{transform:translateX(0)}to{transform:translateX(-160px)}}
+@keyframes tw{from{opacity:.1;transform:scale(.4)}to{opacity:1;transform:scale(1.1)}}
+@keyframes drift{from{transform:translateX(-25px)}to{transform:translateX(25px)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flare{from{opacity:.5}to{opacity:.95}}
+@keyframes gull{from{transform:translate(800px,0)}to{transform:translate(-160px,-70px)}}
+@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(-.5)}}
+@keyframes ripple{from{transform:scale(.3);opacity:.9}to{transform:scale(1.6);opacity:0}}
+@keyframes ring{from{transform:scale(.2);opacity:1}to{transform:scale(1.9);opacity:0}}
+@keyframes drop{0%{transform:translate(0,0);opacity:1}50%{transform:translate(calc(var(--dx)*.6),var(--dy))}100%{transform:translate(var(--dx),10px);opacity:0}}
+@keyframes spark{0%{transform:scale(0) rotate(0);opacity:1}60%{opacity:1}100%{transform:scale(1.4) rotate(90deg);opacity:0}}
+@keyframes hem{from{transform:skewX(0)}to{transform:skewX(-8deg)}}
+@keyframes hairtip{from{transform:rotate(0)}to{transform:rotate(-6deg)}}
+@keyframes speedL{from{transform:translateX(0)}to{transform:translateX(-260px)}}
+@keyframes sfxIn{0%{transform:translate(-50%,-50%) rotate(var(--r,-8deg)) scale(0)}100%{transform:translate(-50%,-50%) rotate(var(--r,-8deg)) scale(1)}}
+@media (prefers-reduced-motion:reduce){.wv,.cloud,.gull,.tw,.rays,.streak{animation:none}}
+.render{padding:0;display:block;background:#000}.render #bar{display:none}.render #view{width:720px;height:1280px}.render #stage{border-radius:0;box-shadow:none}
+</style>
+</head>
+<body>
+<div id="view">
+<div id="stage">
+<svg viewBox="0 0 720 1280" aria-label="หนุ่มผมหนามยืนตกปลาบนท่าเรือไม้ ท้องฟ้าฤดูร้อนสไตล์อนิเมะ">
+<defs>
+  <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1647b8"/><stop offset=".35" stop-color="#2f7fe0"/><stop offset=".72" stop-color="#8cc8ff"/><stop offset=".9" stop-color="#ffe0b0"/><stop offset="1" stop-color="#ffc98a"/></linearGradient>
+  <linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd6a0"/><stop offset=".05" stop-color="#6fb4ee"/><stop offset=".35" stop-color="#2b7fd6"/><stop offset="1" stop-color="#0c3a8c"/></linearGradient>
+  <linearGradient id="iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14306e"/><stop offset=".55" stop-color="#2f7fe0"/><stop offset="1" stop-color="#8fe0ff"/></linearGradient>
+  <radialGradient id="sunG"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff8d6"/><stop offset="1" stop-color="#ffe39a"/></radialGradient>
+  <radialGradient id="halo"><stop offset="0" stop-color="#fff6d8" stop-opacity="1"/><stop offset=".35" stop-color="#ffe8b8" stop-opacity=".55"/><stop offset="1" stop-color="#ffd59a" stop-opacity="0"/></radialGradient>
+  <radialGradient id="flareG"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".7" stop-color="#bfe8ff" stop-opacity=".25"/><stop offset="1" stop-color="#fff" stop-opacity=".5"/></radialGradient>
+  <filter id="haze"><feGaussianBlur stdDeviation="1.5"/></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+</defs>
+
+<g id="lyFar">
+  <rect x="-60" y="-40" width="840" height="720" fill="url(#sky)"/>
+  <g class="rays" opacity=".18" id="rays"></g>
+  <g id="clouds"></g>
+  <circle cx="560" cy="600" r="240" fill="url(#halo)"/>
+  <circle cx="560" cy="602" r="46" fill="url(#sunG)"/>
+  <path d="M-60 622 L-60 575 L0 560 L40 548 L90 566 L140 540 L190 560 L250 552 L290 600 L310 622Z" fill="#6f8fcf" stroke="#3a4f8f" stroke-width="2" filter="url(#haze)"/>
+  <path d="M-60 622 L-60 590 L30 580 L120 596 L200 588 L260 622Z" fill="#5674b8"/>
+</g>
+<g id="lySea">
+  <rect x="-60" y="618" width="840" height="700" fill="url(#sea)"/>
+  <rect x="-60" y="617" width="840" height="5" fill="#fff4d0"/>
+  <g id="waves"></g>
+  <g id="streaks"></g>
+  <g id="twinkles"></g>
+  <g id="gulls"></g>
+</g>
+<g id="lyNear">
+  <g id="far-fx"></g>
+  <g id="bobberG"><ellipse class="ripple" cx="0" cy="4" rx="26" ry="7" fill="none" stroke="#fff" stroke-width="3"/><ellipse class="ripple" cx="0" cy="4" rx="26" ry="7" fill="none" stroke="#fff" stroke-width="3" style="animation-delay:-1.1s"/>
+    <g id="bobber" stroke="#1f2440" stroke-width="2.5"><path d="M0 -20 V-9"/><path d="M-9 -2 A9 9 0 0 1 9 -2Z" fill="#ff4d6d"/><path d="M-9 -2 A9 9 0 0 0 9 -2Z" fill="#fff"/><path d="M-5 -6 A5 5 0 0 1 0 -9" fill="none" stroke="#fff" stroke-width="2"/></g></g>
+  <path id="line" fill="none" stroke="#fff" stroke-width="1.8"/>
+  <g id="fish"><g stroke="#1f2440" stroke-width="3" stroke-linejoin="round">
+    <path id="fTail" d="M-44 0 L-68 -22 Q-62 0 -68 22Z" fill="#ff8a5c"/>
+    <path id="fBody" d="M-48 0 Q-30 -26 6 -24 Q42 -20 50 0 Q42 20 6 22 Q-30 24 -48 0Z" fill="#ff8a5c"/>
+    <path id="fBelly" d="M-40 6 Q0 26 46 4 Q42 20 6 22 Q-30 24 -40 6Z" fill="#e0543a" stroke="none"/>
+    <path id="fin" d="M-12 -22 Q2 -42 22 -20" fill="#e0543a"/>
+    <path d="M-30 -10 Q0 -22 30 -12" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".85"/>
+    <circle cx="30" cy="-4" r="8" fill="#fff"/><circle cx="32" cy="-4" r="5" fill="#1f2440" stroke="none"/><circle cx="33.5" cy="-6.5" r="2" fill="#fff" stroke="none"/>
+  </g></g>
+  <g id="pier"></g>
+  <ellipse id="shadow" cx="220" cy="1032" rx="80" ry="12" fill="#3a2a40" opacity=".35"/>
+  <g id="bucketBack"></g>
+  <g id="hero"></g>
+  <g id="bucketFront"></g>
+  <g id="near-fx"></g>
+</g>
+<g id="speed" style="display:none"></g>
+<g id="focus" style="display:none"></g>
+</svg>
+<div id="hud">จับได้ <b id="count">0</b> ตัว</div>
+<div class="bubble" id="bubble">!</div>
+<div class="sfx" id="sfx"></div>
+</div>
+</div>
+<div id="bar">
+  <button id="playBtn" type="button">❚❚ หยุด</button>
+  <button id="soundBtn" type="button">🔈 เปิดเสียง</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const L = '#1f2440';           // line-art colour
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const hash = n => { const v = Math.sin(n * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+/* =================== scenery =================== */
+$('rays').innerHTML = Array.from({length: 14}, (_, i) => `<path transform="rotate(${i * 360 / 14} 560 600)" d="M560 600 L520 -300 L600 -300Z" fill="#fff"/>`).join('');
+
+// cel-shaded cumulus: light body, lilac shadow underside, warm rim on the sun side
+function cumulus(x, y, s, flip = 1) {
+  const puffs = [[-120, 0, 60], [-60, -40, 80], [20, -70, 95], [100, -30, 75], [160, 10, 55], [40, 10, 70], [-20, 30, 50]];
+  const body = puffs.map(([dx, dy, r]) => `<circle cx="${dx * flip}" cy="${dy}" r="${r}"/>`).join('');
+  const shade = puffs.map(([dx, dy, r]) => `<circle cx="${dx * flip - 14 * flip}" cy="${dy + r * .7}" r="${r * .78}"/>`).join('');
+  return `<g class="cloud" style="animation-delay:${-x / 9}s"><g transform="translate(${x} ${y}) scale(${s})">
+    <g fill="#ffd9a8" transform="translate(7 3)">${body}</g>
+    <g fill="#ffffff">${body}</g>
+    <clipPath id="cc${x}">${body}</clipPath>
+    <g clip-path="url(#cc${x})"><g fill="#d4d6f6">${shade}</g><rect x="-260" y="62" width="520" height="200" fill="#b7b8ec"/></g>
+  </g></g>`;
+}
+$('clouds').innerHTML = cumulus(140, 300, 1.15) + cumulus(560, 180, .8, -1) + cumulus(380, 470, .55) + cumulus(-40, 120, .7, -1);
+
+// wave bands with foam tops
+function wavePath(y, amp, per, h) {
+  let d = `M-60 ${y}`;
+  for (let x = -60; x < 1560; x += per) d += ` q${per / 4} ${-amp} ${per / 2} 0 t${per / 2} 0`;
+  return d + ` V${y + h} H-60Z`;
+}
+$('waves').innerHTML = [[700, 3, 70, 14, '#5aa4ea', 13], [780, 5, 110, 20, '#3f8fe0', 11], [880, 8, 150, 26, '#2a78cf', 9], [1010, 12, 210, 36, '#1d64bd', 8], [1170, 18, 280, 140, '#14509f', 7]]
+  .map(([y, a, p, h, c, sp]) => `<g class="wv" style="--p:${-p * 2}px;animation-duration:${sp}s"><path d="${wavePath(y, a, p, h)}" fill="${c}"/><path d="${wavePath(y, a, p, 0).replace(/ V.*$/, '')}" fill="none" stroke="#e8f7ff" stroke-width="${2 + a * .15}" opacity=".85"/></g>`).join('');
+
+// anime-style light streaks on the water, plus twinkle stars along the sun path
+$('streaks').innerHTML = Array.from({length: 34}, (_, i) => {
+  const y = 640 + Math.pow(hash(i), 1.3) * 560, w = 20 + (y - 620) * .25 * hash(i + 7);
+  const x = 560 + (hash(i + 3) - .5) * (80 + (y - 620) * .9);
+  return `<path class="streak" style="animation-duration:${(6 + hash(i + 5) * 6).toFixed(1)}s" d="M${x.toFixed(0)} ${y.toFixed(0)} h${w.toFixed(0)}" stroke="#fff" stroke-width="${(2 + (y - 620) * .008).toFixed(1)}" stroke-linecap="round" opacity=".8"/>`;
+}).join('');
+const star4 = r => `M0 ${-r} Q${r * .15} ${-r * .15} ${r} 0 Q${r * .15} ${r * .15} 0 ${r} Q${-r * .15} ${r * .15} ${-r} 0 Q${-r * .15} ${-r * .15} 0 ${-r}Z`;
+$('twinkles').innerHTML = Array.from({length: 22}, (_, i) => {
+  const y = 640 + Math.pow(hash(i + 40), 1.2) * 520, x = 560 + (hash(i + 60) - .5) * (60 + (y - 620) * .7);
+  return `<path class="tw" style="animation-delay:${(-hash(i) * 1.4).toFixed(2)}s" transform="translate(${x.toFixed(0)} ${y.toFixed(0)})" d="${star4(6 + (y - 620) * .02)}" fill="#fff"/>`;
+}).join('');
+
+$('gulls').innerHTML = [0, 1].map(i => `<g class="gull ${i ? 'gull2' : ''}"><g transform="translate(0 ${i ? 330 : 250}) scale(${i ? .7 : 1})">
+  <path class="wing" d="M-24 0 Q-12 -16 0 0" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"/>
+  <path class="wing" d="M0 0 Q12 -16 24 0" fill="none" stroke="${L}" stroke-width="5" stroke-linecap="round"/></g></g>`).join('');
+
+// pier (flat cel colours, line art)
+$('pier').innerHTML = `<g stroke="${L}" stroke-width="3" stroke-linejoin="round">
+  ${[[30, 1040], [150, 1030], [300, 1018], [380, 1012]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="${24 - i * 2}" height="${300 - i * 40}" fill="#7a4a2c"/><rect x="${x}" y="${y}" width="${8 - i}" height="${300 - i * 40}" fill="#a86a3e" stroke="none"/>`).join('')}
+  <path d="M-40 1060 L400 1010 L404 1034 L-40 1094Z" fill="#6a3c22"/>
+  <path d="M-40 1000 L340 975 L400 1010 L-40 1060Z" fill="#c98a52"/>
+  <path d="M-40 1030 L370 992 L400 1010 L-40 1060Z" fill="#b0743f" stroke="none"/>
+  ${Array.from({length: 9}, (_, i) => { const t = i / 9; return `<path d="M${-40 + t * 380} ${1000 - t * 25} L${-40 + t * 440} ${1060 - t * 50}" stroke-width="2"/>`; }).join('')}</g>
+  ${[[30, 1040], [150, 1030], [300, 1018], [380, 1012]].map(([x, y], i) => `<ellipse class="ripple" style="animation-delay:${-i * .5}s" cx="${x + 12}" cy="${y + 200 - i * 40}" rx="38" ry="8" fill="none" stroke="#fff" stroke-width="3"/>`).join('')}`;
+
+$('bucketBack').innerHTML = `<ellipse cx="96" cy="968" rx="44" ry="12" fill="#0d3a66" stroke="${L}" stroke-width="3"/>`;
+$('bucketFront').innerHTML = `<g stroke="${L}" stroke-width="3" stroke-linejoin="round"><path d="M52 968 L60 1050 Q96 1064 132 1050 L140 968 Q96 982 52 968Z" fill="#3fa9ff"/>
+  <path d="M52 968 L60 1050 Q72 1056 80 1057 L76 978 Q62 974 52 968Z" fill="#2b7fd6" stroke="none"/>
+  <path d="M120 980 L124 1046" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M54 968 Q96 900 138 968" fill="none" stroke-width="3.5"/></g>`;
+
+/* =================== the angler (anime) =================== */
+const SK = '#ffe6d2', SKS = '#f5b9a3', HAIR = '#26346e', HAIRL = '#4c63b8';
+$('hero').innerHTML = `<g id="heroLean" stroke="${L}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+  <!-- legs -->
+  <path d="M-26 -110 L-22 -22 H-8 L-6 -110Z" fill="${SK}"/><path d="M-26 -110 L-22 -22 H-16 L-18 -110Z" fill="${SKS}" stroke="none"/>
+  <path d="M6 -110 L10 -22 H24 L26 -110Z" fill="${SK}"/>
+  <path d="M-34 -18 Q-34 -2 -18 -2 H0 Q4 -14 -6 -22 H-30Z" fill="#ff4d6d"/><path d="M-34 -6 H2" stroke-width="2.5"/>
+  <path d="M2 -18 Q0 -2 18 -2 H44 Q48 -12 38 -18 L26 -24 H6Z" fill="#ff4d6d"/><path d="M2 -6 H46" stroke-width="2.5"/>
+  <!-- shorts -->
+  <path d="M-40 -168 Q-44 -110 -36 -100 L-4 -98 L0 -120 L6 -98 L34 -100 Q42 -120 36 -168Z" fill="#26346e"/>
+  <path d="M-40 -168 Q-44 -110 -36 -100 L-20 -99 Q-26 -130 -24 -168Z" fill="#18224d" stroke="none"/>
+  <path d="M-38 -112 L-4 -110 M6 -110 L36 -112" stroke-width="2.5"/>
+  <!-- back arm -->
+  <path id="armB" fill="none" stroke="${L}" stroke-width="20"/>
+  <path id="armB2" fill="none" stroke="${SKS}" stroke-width="14"/>
+  <!-- torso: white tee + open shirt -->
+  <path d="M-44 -258 Q-6 -272 34 -256 L40 -160 Q0 -150 -42 -160Z" fill="#fff"/>
+  <path d="M-44 -258 Q-30 -262 -22 -262 L-26 -158 Q-36 -158 -42 -160Z" fill="#cfd8f0" stroke="none"/>
+  <path d="M-20 -230 Q6 -238 30 -232 M-18 -214 Q8 -222 32 -216" stroke="#ff4d6d" stroke-width="5"/>
+  <path d="M-10 -262 L4 -236 L16 -262" fill="#7ec8ff"/>
+  <!-- neck & head -->
+  <path d="M-4 -286 L-2 -256 H18 L20 -286Z" fill="${SKS}"/>
+  <g id="head">
+    <path d="M-40 -334 Q-44 -392 8 -394 Q64 -392 66 -334 Q66 -300 46 -280 Q32 -268 20 -270 Q-16 -278 -36 -302Z" fill="${SK}"/>
+    <path d="M-40 -334 Q-40 -312 -32 -300 Q-16 -282 6 -276 Q-14 -300 -16 -340Z" fill="${SKS}" stroke="none"/>
+    <path d="M-36 -326 Q-50 -330 -48 -312 Q-46 -298 -32 -300" fill="${SK}"/>
+    <g id="eyes">
+      <g id="eyesOpen">
+        <path d="M16 -338 Q16 -356 30 -356 Q44 -356 44 -336 Q44 -314 30 -312 Q16 -314 16 -338Z" fill="#fff" stroke-width="2"/>
+        <ellipse id="p1" cx="33" cy="-332" rx="9" ry="15" fill="url(#iris)" stroke-width="2"/>
+        <ellipse id="p1b" cx="33" cy="-330" rx="4.5" ry="8" fill="#0b1a3e" stroke="none"/>
+        <path d="M52 -338 Q52 -354 60 -354 Q68 -354 68 -336 Q68 -316 60 -314 Q52 -316 52 -338Z" fill="#fff" stroke-width="2"/>
+        <ellipse id="p2" cx="61" cy="-333" rx="6" ry="13" fill="url(#iris)" stroke-width="2"/>
+        <ellipse id="p2b" cx="61" cy="-331" rx="3" ry="7" fill="#0b1a3e" stroke="none"/>
+        <g id="hl" stroke="none" fill="#fff"><ellipse cx="29" cy="-340" rx="4.5" ry="5.5"/><circle cx="37" cy="-322" r="2.2"/><ellipse cx="58" cy="-340" rx="3" ry="4.5"/><circle cx="64" cy="-323" r="1.6"/></g>
+        <g id="starEyes" stroke="none" fill="#fff" style="display:none"><path transform="translate(32 -334)" d="${star4(10)}"/><path transform="translate(61 -335)" d="${star4(7.5)}"/></g>
+        <path d="M12 -350 Q28 -364 48 -350" fill="none" stroke-width="5"/><path d="M50 -350 Q60 -360 70 -348" fill="none" stroke-width="4.5"/>
+      </g>
+      <g id="eyesJoy" style="display:none"><path d="M18 -330 Q31 -350 44 -330 M52 -331 Q60 -347 68 -331" fill="none" stroke-width="5.5"/></g>
+      <g id="eyesSquint" style="display:none"><path d="M16 -342 L44 -330 L18 -326 M68 -342 L52 -332 L68 -328" fill="none" stroke-width="5"/></g>
+    </g>
+    <path id="brows" d="M18 -366 Q30 -372 44 -366 M52 -366 Q60 -370 68 -364" fill="none" stroke="${HAIR}" stroke-width="4"/>
+    <path d="M70 -318 L74 -306 L68 -304" fill="none" stroke-width="2.5"/>
+    <g stroke="#ff8fa3" stroke-width="2.5" opacity=".9"><path d="M20 -306 l6 -8 M28 -306 l6 -8 M36 -306 l6 -8"/></g>
+    <g id="mouthS"><path d="M46 -290 Q54 -285 60 -290" fill="none" stroke-width="3"/></g>
+    <g id="mouthO" style="display:none"><path d="M48 -294 Q54 -298 60 -294 Q60 -282 54 -282 Q48 -282 48 -294Z" fill="#c83a4a"/></g>
+    <g id="mouthJ" style="display:none"><path d="M38 -296 Q54 -294 66 -298 Q62 -276 52 -276 Q40 -278 38 -296Z" fill="#c83a4a"/><path d="M44 -282 Q52 -286 60 -282 Q56 -277 52 -277 Q47 -277 44 -282Z" fill="#ff8fa3" stroke="none"/></g>
+    <g id="mouthT" style="display:none"><path d="M40 -296 H64 L62 -284 H42Z" fill="#fff"/><path d="M40 -290 H64" stroke-width="2"/></g>
+    <!-- spiky hair with highlight band -->
+    <path d="M-46 -330 L-62 -356 L-44 -360 L-58 -392 L-30 -386 L-34 -420 L-4 -404 L6 -436 L26 -410 L50 -432 L52 -402 L82 -406 L68 -378 L86 -362 L64 -356 L70 -340 L52 -352 L44 -330 L36 -356 L24 -334 L18 -360 L4 -340 L0 -366 L-14 -344 L-20 -362 L-30 -336Z" fill="${HAIR}"/>
+    <path d="M-24 -392 Q-6 -402 12 -400 L10 -394 Q-6 -396 -22 -386Z M24 -400 Q40 -400 52 -392 L48 -387 Q38 -394 24 -394Z" fill="${HAIRL}" stroke="none"/>
+    <path d="M-22 -396 l10 -6 M30 -400 l10 4" stroke="#9fb4ff" stroke-width="3"/>
+    <g class="hairtip"><path d="M-46 -330 L-70 -340 L-50 -352Z" fill="${HAIR}"/></g>
+    <g id="sweat" style="display:none"><path d="M-28 -380 Q-22 -366 -28 -360 Q-36 -366 -28 -380Z" fill="#bfe8ff" stroke-width="2.5"/><path d="M-30 -370 l2 -4" stroke="#fff" stroke-width="2"/></g>
+  </g>
+  <!-- rod, reel, arms -->
+  <path id="rodBase" fill="none" stroke="${L}" stroke-width="8"/>
+  <path id="rod" fill="none" stroke="#2b2f52" stroke-width="4.5"/>
+  <path id="rodHi" fill="none" stroke="#9fb4ff" stroke-width="1.4" opacity=".9"/>
+  <g id="reel"><circle r="12" fill="#d6dce6"/><path d="M-12 0 A12 12 0 0 0 12 0Z" fill="#9aa3b3" stroke="none"/><circle r="12" fill="none"/><circle cx="-3" cy="-4" r="3" fill="#fff" stroke="none"/>
+    <g id="crank"><path d="M0 0 L0 18" stroke-width="4"/><circle cy="18" r="4" fill="${L}"/></g></g>
+  <path id="armF" fill="none" stroke="${L}" stroke-width="20"/>
+  <path id="armF2" fill="none" stroke="${SK}" stroke-width="14"/>
+  <path id="sleeveF" fill="#7ec8ff"/>
+  <circle id="handB" r="11" fill="${SKS}"/>
+  <circle id="handF" r="12" fill="${SK}"/>
+</g>`;
+
+// anime overlays: radial focus lines and horizontal speed lines
+$('focus').innerHTML = Array.from({length: 60}, (_, i) => {
+  const a = i / 60 * Math.PI * 2 + hash(i) * .05, r0 = 300 + hash(i + 1) * 160, w = .012 + hash(i + 2) * .02;
+  const p = (ang, r) => `${(360 + Math.cos(ang) * r).toFixed(0)} ${(640 + Math.sin(ang) * r * 1.5).toFixed(0)}`;
+  return `<path d="M${p(a - w, 1200)} L${p(a, r0)} L${p(a + w, 1200)}Z" fill="${i % 3 ? L : '#fff'}" opacity=".75"/>`;
+}).join('');
+$('speed').innerHTML = Array.from({length: 26}, (_, i) => {
+  const y = 80 + hash(i + 9) * 1120, x = hash(i + 4) * 720, w = 80 + hash(i + 11) * 220;
+  return `<path style="animation-delay:${(-hash(i) * .25).toFixed(2)}s" d="M${x.toFixed(0)} ${y.toFixed(0)} h${w.toFixed(0)}" stroke="#fff" stroke-width="${(2 + hash(i + 3) * 4).toFixed(1)}" stroke-linecap="round" opacity=".7"/>`;
+}).join('');
+
+/* =================== timeline (same choreography as the 3D version) =================== */
+const LOOP = 22;
+const FEET = {x: 220, y: 1030};
+const PIVOT = {x: 62, y: -180};
+const ROD_L = 330;
+const LAND = {x: 590, y: 905};
+const SHORE = {x: 470, y: 975};
+const BUCKET = {x: 96, y: 975};
+const FISH = [['#ff8a5c', '#e0543a'], ['#7ec8ff', '#2b7fd6'], ['#ffd34d', '#e09a12'], ['#9be3b0', '#2f9a6a'], ['#ff9ec4', '#e0507e']];
+
+const ease = {
+  l: p => p, i: p => p * p * p, o: p => 1 - Math.pow(1 - p, 3),
+  io: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2
+};
+function key(t, ks) {
+  if (t <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    if (t <= ks[i][0]) { const [t0, v0] = ks[i - 1], [t1, v1, e = 'io'] = ks[i]; return v0 + (v1 - v0) * ease[e]((t - t0) / (t1 - t0 || 1)); }
+  }
+  return ks[ks.length - 1][1];
+}
+const K_ANG = [[0, -52], [2.1, -52], [2.65, -120, 'io'], [2.92, -26, 'i'], [4.2, -40, 'o'], [10, -40], [10.35, -60, 'o'], [14, -62], [14.7, -80, 'o'], [18.2, -80], [19, -62, 'io'], [21, -52, 'io']];
+const K_BEND = [[0, 0], [2.65, 0], [2.8, -.14, 'o'], [2.92, .14, 'o'], [3.4, 0, 'o'], [10, 0], [10.25, .5, 'o'], [14, .42], [14.6, .3], [18.2, .22], [19, 0, 'o']];
+const K_LEAN = [[0, 0], [2.1, 0], [2.65, -5, 'io'], [2.92, 7, 'i'], [3.6, 0, 'o'], [10, 0], [10.3, -10, 'o'], [14, -9], [14.7, -3, 'o'], [18.2, -3], [19, 0]];
+
+let T = 0, loopN = 0, playing = true, shake = 0;
+const pend = {x: 0, y: 0, vx: 0, vy: 0, len: 70};
+let fishPos = {x: 0, y: 0}, castFrom = null, tossFrom = null, jumpFrom = null, count = 0;
+
+const rot = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return {x: p.x * c - p.y * s, y: p.x * s + p.y * c}; };
+const toWorld = (p, lean) => { const r = rot(p, lean); return {x: FEET.x + r.x, y: FEET.y + r.y}; };
+const set = (id, attrs) => { const e = $(id); for (const k in attrs) e.setAttribute(k, attrs[k]); };
+const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
+const fmt = n => n.toFixed(1);
+
+function update(t, dt) {
+  const breathe = Math.sin(t * 2.2) * 1.2;
+  let ang = key(t, K_ANG), bend = key(t, K_BEND), lean = key(t, K_LEAN) + breathe * .4;
+  const fight = t > 10.2 && t < 14;
+  if (fight) { ang += Math.sin(t * 9) * 3 + Math.sin(t * 23) * 1.5; bend += Math.sin(t * 17) * .05; lean += Math.sin(t * 11) * 1.2; }
+  set('heroLean', {transform: `translate(${FEET.x} ${FEET.y}) rotate(${fmt(lean)})`});
+  set('head', {transform: `rotate(${fmt(t > 14.7 && t < 19 ? -6 + Math.sin(t * 6) * 3 : breathe * .6)} 10 -300)`});
+
+  const a = ang * Math.PI / 180, dir = {x: Math.cos(a), y: Math.sin(a)}, perp = {x: -dir.y, y: dir.x};
+  const P = PIVOT, butt = {x: P.x - dir.x * 70, y: P.y - dir.y * 70};
+  const tip = {x: P.x + ROD_L * (dir.x * Math.cos(bend) + perp.x * Math.sin(bend)), y: P.y + ROD_L * (dir.y * Math.cos(bend) + perp.y * Math.sin(bend))};
+  const ctl = {x: P.x + dir.x * ROD_L * .55, y: P.y + dir.y * ROD_L * .55};
+  const rodD = `M${fmt(butt.x)} ${fmt(butt.y)} L${fmt(P.x)} ${fmt(P.y)} Q${fmt(ctl.x)} ${fmt(ctl.y)} ${fmt(tip.x)} ${fmt(tip.y)}`;
+  set('rodBase', {d: `M${fmt(butt.x)} ${fmt(butt.y)} L${fmt(P.x + dir.x * 40)} ${fmt(P.y + dir.y * 40)}`});
+  set('rod', {d: rodD}); set('rodHi', {d: rodD});
+  const reel = {x: P.x - dir.x * 34 + perp.x * 16, y: P.y - dir.y * 34 + perp.y * 16};
+  set('reel', {transform: `translate(${fmt(reel.x)} ${fmt(reel.y)})`});
+  set('crank', {transform: `rotate(${fmt((fight ? t * 900 : t > 14 && t < 14.7 ? t * 600 : 30) % 360)})`});
+  const hB = {x: P.x - dir.x * 52, y: P.y - dir.y * 52};
+  set('handF', {cx: fmt(P.x), cy: fmt(P.y)}); set('handB', {cx: fmt(hB.x), cy: fmt(hB.y)});
+  const shF = {x: 22, y: -240}, shB = {x: -30, y: -240};
+  const armFd = `M${shF.x} ${shF.y} Q${fmt((shF.x + P.x) / 2 - 18)} ${fmt((shF.y + P.y) / 2 + 30)} ${fmt(P.x)} ${fmt(P.y)}`;
+  const armBd = `M${shB.x} ${shB.y} Q${fmt((shB.x + hB.x) / 2 - 10)} ${fmt((shB.y + hB.y) / 2 + 34)} ${fmt(hB.x)} ${fmt(hB.y)}`;
+  set('armF', {d: armFd}); set('armF2', {d: armFd}); set('armB', {d: armBd}); set('armB2', {d: armBd});
+  const sx = shF.x + (P.x - shF.x) * .28, sy = shF.y + (P.y - shF.y) * .32 + 14;
+  set('sleeveF', {d: `M${shF.x - 14} ${shF.y - 10} Q${shF.x + 14} ${shF.y - 20} ${fmt(sx + 14)} ${fmt(sy - 10)} L${fmt(sx - 8)} ${fmt(sy + 12)} Q${shF.x - 10} ${shF.y + 20} ${shF.x - 14} ${shF.y - 10}Z`});
+  const tipW = toWorld(tip, lean);
+
+  let end, mode;
+  if (t < 2.82 || t >= 18.2) mode = 'dangle';
+  else if (t < 3.6) mode = 'cast';
+  else if (t < 10) mode = 'float';
+  else if (t < 14) mode = 'fight';
+  else if (t < 14.7) mode = 'jump';
+  else mode = 'caught';
+
+  if (mode === 'dangle' || mode === 'caught') {
+    pend.len = mode === 'caught' ? 120 : 70;
+    const tx = tipW.x, ty = tipW.y + pend.len;
+    pend.vx += ((tx - pend.x) * 40 - pend.vx * 3.2) * dt;
+    pend.vy += ((ty - pend.y) * 40 - pend.vy * 3.2 + 30) * dt;
+    pend.x += pend.vx * dt; pend.y += pend.vy * dt;
+    const dx = pend.x - tipW.x, dy = pend.y - tipW.y, d = Math.hypot(dx, dy);
+    if (d > pend.len * 1.05) { pend.x = tipW.x + dx / d * pend.len * 1.05; pend.y = tipW.y + dy / d * pend.len * 1.05; }
+    end = {x: pend.x, y: pend.y}; castFrom = null;
+  } else if (mode === 'cast') {
+    if (!castFrom) castFrom = {x: pend.x, y: pend.y};
+    const p = (t - 2.82) / .78;
+    end = {x: castFrom.x + (LAND.x - castFrom.x) * ease.o(p), y: castFrom.y + (LAND.y - castFrom.y) * p - 330 * 4 * p * (1 - p)};
+  } else if (mode === 'float') {
+    let y = LAND.y + Math.sin(t * 2.4) * 3;
+    if (t > 9 && t < 9.9) y += Math.max(0, Math.sin((t - 9) * Math.PI / .3)) * 10;
+    end = {x: LAND.x + Math.sin(t * .7) * 4, y};
+  } else if (mode === 'fight') {
+    const p = (t - 10) / 4;
+    end = {x: LAND.x + (SHORE.x - LAND.x) * ease.io(p) + Math.sin(t * 5) * 34, y: LAND.y + (SHORE.y - LAND.y) * p + 14 + Math.sin(t * 7) * 6};
+    jumpFrom = end;
+  } else {
+    const p = (t - 14) / .7, from = jumpFrom || SHORE, to = {x: tipW.x, y: tipW.y + 120};
+    end = {x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - 240 * 4 * p * (1 - p)};
+    pend.x = end.x; pend.y = end.y; pend.vx = (to.x - from.x) / .7 * .4; pend.vy = 0;
+  }
+  if (mode !== 'dangle' && mode !== 'caught') { pend.x = end.x; pend.y = end.y; pend.vx = pend.vy = 0; }
+
+  const sag = mode === 'fight' || mode === 'jump' || mode === 'caught' ? 0 : mode === 'float' ? 70 : 12;
+  set('line', {d: `M${fmt(tipW.x)} ${fmt(tipW.y)} Q${fmt((tipW.x + end.x) / 2)} ${fmt((tipW.y + end.y) / 2 + sag)} ${fmt(end.x)} ${fmt(end.y)}`});
+
+  show('bobberG', mode === 'cast' || mode === 'float' || (mode === 'dangle' && (t < 18.2 || t > 19.05)));
+  set('bobberG', {transform: `translate(${fmt(end.x)} ${fmt(end.y)})`});
+  [...$('bobberG').querySelectorAll('.ripple')].forEach(r => r.style.display = mode === 'float' ? '' : 'none');
+
+  let fishOn = false, fx = 0, fy = 0, fr = 0, fs = 1;
+  if (mode === 'jump') { fishOn = true; fx = end.x; fy = end.y; fr = -40 - (t - 14) / .7 * 410; }
+  else if (mode === 'caught') { fishOn = true; fx = end.x; fy = end.y + 20; fr = -90 + Math.atan2(pend.vx, 200) * 57 + Math.sin(t * 14) * 14; }
+  else if (t >= 18.2 && t < 19.05) {
+    if (!tossFrom) tossFrom = {x: fishPos.x, y: fishPos.y};
+    const p = (t - 18.2) / .85;
+    fishOn = true; fx = tossFrom.x + (BUCKET.x - tossFrom.x) * p; fy = tossFrom.y + (BUCKET.y - tossFrom.y) * p - 220 * 4 * p * (1 - p); fr = -90 + p * 300; fs = 1 - p * .25;
+  }
+  if (t < 18.2) tossFrom = null;
+  fishPos = {x: fx, y: fy};
+  show('fish', fishOn);
+  if (fishOn) set('fish', {transform: `translate(${fmt(fx)} ${fmt(fy)}) rotate(${fmt(fr)}) scale(${fmt(fs * .9)})`});
+  if (mode === 'fight' && Math.random() < dt * 6) splash(end.x, end.y + 4, .5, 'far-fx');
+
+  // expressions & anime effects
+  const face = t > 9.8 && t < 10.35 ? 'surp' : fight || (t >= 14 && t < 14.7) ? 'strain' : t >= 14.7 && t < 19.2 ? 'joy' : 'calm';
+  const blink = face === 'calm' && (t % 3.7) < .12;
+  const stars = t >= 14.7 && t < 16.2;
+  show('eyesOpen', (face === 'calm' || face === 'surp' || stars) && !blink);
+  show('eyesJoy', face === 'joy' && !stars);
+  show('eyesSquint', face === 'strain' || blink);
+  show('starEyes', stars); show('hl', !stars);
+  show('mouthS', face === 'calm'); show('mouthO', face === 'surp'); show('mouthJ', face === 'joy'); show('mouthT', face === 'strain');
+  show('sweat', face === 'strain' || face === 'surp');
+  set('brows', {transform: face === 'surp' ? 'translate(0 -8)' : face === 'strain' ? 'translate(0 5)' : ''});
+  const look = mode === 'float' || mode === 'fight' ? 2 : 0, down = mode === 'float' ? 3 : 0;
+  ['p1', 'p1b'].forEach(id => set(id, {transform: `translate(${look} ${down})`}));
+  ['p2', 'p2b'].forEach(id => set(id, {transform: `translate(${look} ${down})`}));
+  show('focus', (t > 9.95 && t < 10.6) || (t > 14 && t < 14.6));
+  show('speed', fight);
+  if ((t > 9.95 && t < 10.25) || (t > 14 && t < 14.2)) shake = 1;
+
+  const bub = $('bubble'), head = toWorld({x: 10, y: -470}, lean);
+  bub.style.left = head.x + 'px'; bub.style.top = head.y + 'px';
+  const bText = t > 9.8 && t < 10.6 ? '!!' : t > 15 && t < 17.8 ? 'ได้แล้ว!' : '';
+  if (bText) bub.textContent = bText;
+  bub.classList.toggle('show', !!bText);
+
+  // Japanese sound-effect lettering
+  const SFXT = [[9.1, 9.7, 'ピクッ', LAND.x + 30, LAND.y - 70, 'small', '-6deg'], [10, 10.9, 'グイッ!!', 470, 780, '', '-10deg'],
+    [11.2, 13.8, 'ギュルルル', 300, 1160, 'small', '4deg'], [14, 14.8, 'バシャーン!', 520, 820, '', '-8deg'], [14.9, 16.4, 'やったー!', 470, 470, '', '6deg']];
+  const s = SFXT.find(([a, b]) => t >= a && t < b), el = $('sfx');
+  if (s) {
+    if (el.textContent !== s[2]) { el.textContent = s[2]; el.className = 'sfx ' + s[5]; void el.offsetWidth; el.classList.add('show'); }
+    el.style.left = s[3] + 'px'; el.style.top = s[4] + 'px'; el.style.setProperty('--r', s[6]);
+  } else if (el.textContent) { el.textContent = ''; el.className = 'sfx'; }
+}
+
+/* =================== effects =================== */
+function splash(x, y, size = 1, layer = 'near-fx') {
+  const g = mk('g', {transform: `translate(${fmt(x)} ${fmt(y)})`}, $(layer));
+  mk('ellipse', {class: 'ring', rx: 34 * size, ry: 9 * size, fill: 'none', stroke: '#fff', 'stroke-width': 4}, g);
+  for (let i = 0; i < 8; i++) {
+    const d = mk('path', {class: 'drop', d: 'M0 -7 Q5 0 0 5 Q-5 0 0 -7Z', fill: '#fff', stroke: L, 'stroke-width': 1.5, transform: `scale(${size})`}, g);
+    d.style.setProperty('--dx', ((Math.random() - .5) * 100 * size).toFixed(0) + 'px');
+    d.style.setProperty('--dy', (-30 - Math.random() * 70 * size).toFixed(0) + 'px');
+  }
+  setTimeout(() => g.remove(), 1200);
+}
+function sparkles(x, y) {
+  const g = mk('g', {transform: `translate(${fmt(x)} ${fmt(y)})`}, $('near-fx'));
+  for (let i = 0; i < 10; i++) {
+    const a = i / 10 * Math.PI * 2, r = 70 + (i % 2) * 40;
+    const s = mk('path', {class: 'spark', d: star4(i % 2 ? 9 : 14), fill: i % 3 ? '#fff' : '#ffe14d', stroke: L, 'stroke-width': 2, transform: `translate(${fmt(Math.cos(a) * r)} ${fmt(Math.sin(a) * r)})`}, g);
+    s.style.animationDelay = (i * .07) + 's';
+  }
+  setTimeout(() => g.remove(), 2200);
+}
+
+/* =================== audio (opt-in Web Audio) =================== */
+let ac = null, out, noise, soundOn = false;
+function initAudio() {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  src.buffer = noise; src.loop = true; f.type = 'lowpass'; f.frequency.value = 520;
+  g.gain.value = .1; lfo.frequency.value = .15; lg.gain.value = .07; lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(out); src.start(); lfo.start();
+  // cicada-like summer shimmer, very soft
+  const c = ac.createBufferSource(), cf = ac.createBiquadFilter(), cg = ac.createGain(), cl = ac.createOscillator(), clg = ac.createGain();
+  c.buffer = noise; c.loop = true; cf.type = 'bandpass'; cf.frequency.value = 5200; cf.Q.value = 8;
+  cg.gain.value = .02; cl.frequency.value = 18; clg.gain.value = .015; cl.connect(clg); clg.connect(cg.gain);
+  c.connect(cf); cf.connect(cg); cg.connect(out); c.start(); cl.start();
+}
+function env(t, a, peak, dur) { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dur); g.connect(out); return g; }
+function hiss(dur, f, f2, peak, type = 'bandpass', q = 1, delay = 0) {
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), fl = ac.createBiquadFilter();
+  s.buffer = noise; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  s.connect(fl); fl.connect(env(t, .01, peak, dur)); s.start(t, Math.random()); s.stop(t + dur + .1);
+}
+function tone(f, dur, peak, type = 'sine', f2, delay = 0) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(env(t, .005, peak, dur)); o.start(t); o.stop(t + dur + .1);
+}
+const SOUNDS = {
+  whoosh: () => hiss(.35, 400, 3500, .35, 'bandpass', 1.5),
+  plop: () => { tone(520, .12, .3, 'sine', 140); hiss(.25, 1800, 600, .15); },
+  nibble: () => tone(900, .06, .15, 'sine', 400),
+  bite: () => { hiss(.5, 2400, 300, .45, 'bandpass', .8); tone(160, .35, .3, 'square', 60); tone(1200, .25, .08, 'sawtooth', 300); },
+  splash: () => hiss(.6, 3000, 400, .45, 'bandpass', .7),
+  joy: () => { [659.3, 784, 987.8, 1318.5].forEach((f, i) => { tone(f, .35, .12, 'triangle', null, i * .08); }); [2093, 2637, 3136].forEach((f, i) => tone(f, .5, .04, 'sine', null, .35 + i * .06)); },
+  gull: () => { for (let k = 0; k < 3; k++) tone(1400, .16, .05, 'sawtooth', 900, k * .22); },
+  click: () => hiss(.02, 3500, 3000, .08, 'highpass', 1)
+};
+function play(name) { if (soundOn && ac) SOUNDS[name](); }
+const EVENTS = [[2.7, 'whoosh'], [3.6, 'plop'], [9.15, 'nibble'], [9.45, 'nibble'], [10, 'bite'], [14, 'splash'], [14.8, 'joy'], [19.05, 'splash'], [6.2, 'gull'], [16.5, 'gull']];
+
+function onCross(a, b) {
+  for (const [at, name] of EVENTS) if (a < at && b >= at) play(name);
+  const hit = at => a < at && b >= at;
+  if (hit(3.6)) splash(LAND.x, LAND.y + 4, .7, 'far-fx');
+  if (hit(10)) splash(LAND.x, LAND.y + 4, 1.1, 'far-fx');
+  if (hit(14)) splash(jumpFrom ? jumpFrom.x : SHORE.x, SHORE.y, 1.4);
+  if (hit(14.8)) sparkles(fishPos.x, fishPos.y);
+  if (hit(19.05)) { splash(BUCKET.x, BUCKET.y - 10, .8); count++; $('count').textContent = count; }
+  if (hit(21.9)) {
+    loopN++; const [c1, c2] = FISH[loopN % FISH.length];
+    ['fTail', 'fBody'].forEach(id => set(id, {fill: c1})); ['fBelly', 'fin'].forEach(id => set(id, {fill: c2}));
+  }
+  if (b > 10.4 && b < 14 && soundOn && ac && Math.floor(b * 16) !== Math.floor(a * 16)) play('click');
+}
+
+/* =================== camera & loop =================== */
+let ptr = {x: 0, y: 0}, cam = {x: 0, y: 0}, clock = 0;
+function camera(dt) {
+  cam.x += (ptr.x - cam.x) * Math.min(1, dt * 3); cam.y += (ptr.y - cam.y) * Math.min(1, dt * 3);
+  shake = Math.max(0, shake - dt * 3);
+  const sx = shake ? (Math.random() - .5) * 18 * shake : 0, sy = shake ? (Math.random() - .5) * 12 * shake : 0;
+  const ax = Math.sin(clock * .25) * 8 + cam.x * 22 + sx, ay = Math.sin(clock * .18) * 5 + cam.y * 12 + sy;
+  const zoom = 1.03 + Math.sin(clock * .12) * .02;
+  set('lyFar', {transform: `translate(${fmt(-ax * .15)} ${fmt(-ay * .1)})`});
+  set('lySea', {transform: `translate(${fmt(-ax * .45)} ${fmt(-ay * .35)})`});
+  set('lyNear', {transform: `translate(360 640) scale(${zoom.toFixed(4)}) translate(${fmt(-360 - ax)} ${fmt(-640 - ay)})`});
+  $('bubble').style.translate = `${fmt(-ax * zoom)}px ${fmt(-ay * zoom)}px`;
+}
+function advance(dt) {
+  clock += dt;
+  const nt = T + dt;
+  if (nt >= LOOP) { onCross(T, LOOP); T = nt - LOOP; onCross(-1, T); } else { onCross(T, nt); T = nt; }
+  update(T, dt);
+  camera(dt);
+}
+
+const stage = $('stage');
+const RENDER = new URLSearchParams(location.search).has('render');
+pend.x = FEET.x + 200; pend.y = FEET.y - 300;
+update(0, .016); camera(.016);
+
+if (RENDER) {
+  document.body.classList.add('render');
+  const seen = new WeakSet();
+  window.renderFrame = dt => {
+    advance(dt);
+    for (const an of document.getAnimations()) {
+      if (!seen.has(an)) { seen.add(an); an.pause(); an.currentTime = 0; } else an.currentTime = (an.currentTime || 0) + dt * 1000;
+    }
+  };
+} else {
+  let last = performance.now();
+  const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (playing) advance(dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+/* =================== controls & layout =================== */
+$('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  stage.classList.toggle('paused', !playing);
+  $('playBtn').textContent = playing ? '❚❚ หยุด' : '▶ เล่น';
+  if (ac) playing && soundOn ? ac.resume() : ac.suspend();
+});
+$('soundBtn').addEventListener('click', () => {
+  if (!ac) initAudio();
+  soundOn = !soundOn;
+  soundOn && playing ? ac.resume() : ac.suspend();
+  $('soundBtn').textContent = soundOn ? '🔊 ปิดเสียง' : '🔈 เปิดเสียง';
+});
+stage.addEventListener('pointermove', e => {
+  const r = stage.getBoundingClientRect();
+  ptr.x = (e.clientX - r.left) / r.width - .5; ptr.y = (e.clientY - r.top) / r.height - .5;
+});
+stage.addEventListener('pointerleave', () => { ptr.x = ptr.y = 0; });
+const view = $('view');
+function fit() {
+  if (RENDER) return;
+  const s = Math.max(.2, Math.min((innerHeight - 90) / 1280, (innerWidth - 24) / 720));
+  stage.style.transform = `scale(${s})`;
+  view.style.width = 720 * s + 'px'; view.style.height = 1280 * s + 'px';
+}
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+fit();
+}
+</script>
+</body>
+</html>
