@@ -4,9 +4,13 @@ const frameG = document.getElementById('frame'), pen = new Pen();
 document.getElementById('sdefs').innerHTML = STATIC_DEFS + '<clipPath id="stageclip"><rect width="1280" height="720"/></clipPath>';
 const $ = id => document.getElementById(id);
 const AMB_SRC = { rain_ext: 'rain_ext', rain_int: 'rain_int', drip: 'drip', duct: 'duct', morning: 'morning', drone: '#drone' };
-const est = s => Math.max(1.8, s.length / 16 + .5); // subtitle time until real voice clips replace it
+const est = s => Math.max(1.8, s.length / 16 + .5); // fallback only
+// voice clips v01..v57, numbered in story order; lengths (s) so the layout is exact before the audio loads
+const VDUR = [6.16,4.05,4.94,2.19,5.98,5.41,6.30,7.39,3.21,5.72,1.70,3.97,5.33,2.43,6.01,4.28,2.93,5.80,3.06,4.13,5.56,4.28,1.72,7.00,5.33,3.32,4.83,3.71,2.35,6.82,4.41,6.48,4.78,5.15,3.13,6.77,2.35,2.04,3.32,5.09,4.52,5.98,5.38,6.43,3.37,6.03,5.20,5.46,7.37,2.32,3.66,4.47,2.98,4.00,5.04,2.35,4.70];
+{ let n = 0; SHOTS.forEach(s => s.seq.forEach(e => { if (e.s) e.v = 'v' + String(++n).padStart(2, '0'); })); }
+const vlen = e => buffers[e.v]?.duration ?? VDUR[+e.v.slice(1) - 1] ?? est(e.s);
 const GAP = .35;
-let AC, master, buffers = {}, chains = {}, active = new Set(), ambs = {};
+let AC, master, bed, voiceBus, an = {}, duckUntil = 0, buffers = {}, chains = {}, active = new Set(), ambs = {};
 let idx = 0, shotStart = 0, evPtr = 0, playing = false, started = false, ended = false, total = 0;
 
 // ---------- audio graph ----------
@@ -16,32 +20,38 @@ function ir(sec, decay) { const r = AC.sampleRate, len = Math.floor(sec * r), b 
 function buildAudio() {
   AC = new (window.AudioContext || window.webkitAudioContext)();
   master = node('Gain', { gain: .85 }); chain(master, node('DynamicsCompressor', { threshold: -14, ratio: 3, attack: .005, release: .3 }), AC.destination);
+  bed = node('Gain'); bed.connect(master);
   const room = node('Convolver', { buffer: ir(1.8, 3.5) }), roomRet = node('Gain', { gain: .45 }); chain(room, roomRet, master);
-  const dry = node('Gain'); dry.connect(master);
-  const rm = node('Gain'); rm.connect(master); const rs = node('Gain', { gain: .5 }); rm.connect(rs); rs.connect(room);
+  const dry = node('Gain'); dry.connect(bed);
+  const rm = node('Gain'); rm.connect(bed); const rs = node('Gain', { gain: .5 }); rm.connect(rs); rs.connect(room);
   // inside the duct: dull, hollow, with a metallic slap-back
   const duct = node('Gain'), dlp = node('BiquadFilter', { type: 'lowpass', frequency: 1800 }), dpk = node('BiquadFilter', { type: 'peaking', frequency: 420, Q: 4, gain: 7 });
-  chain(duct, dlp, dpk, node('Gain', { gain: .8 }), master);
-  const dl = node('Delay', { delayTime: .11 }), fb = node('Gain', { gain: .42 }); dpk.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(master); dpk.connect(room);
-  chains = { dry, room: rm, duct };
+  chain(duct, dlp, dpk, node('Gain', { gain: .8 }), bed);
+  const dl = node('Delay', { delayTime: .11 }), fb = node('Gain', { gain: .42 }); dpk.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(bed); dpk.connect(room);
+  // voices: narrator close and dry, Kan with a touch of the room, the thing close with a longer tail
+  voiceBus = node('Gain', { gain: 1 }); chain(voiceBus, node('BiquadFilter', { type: 'highpass', frequency: 80 }), master);
+  const vsend = n => { const g = node('Gain', { gain: n }); g.connect(room); return g; };
+  chains = { dry, room: rm, duct, vo: voiceBus, kan: voiceBus, thing: voiceBus, sendKan: vsend(.18), sendThing: vsend(.3) };
+  an.kan = node('Analyser', { fftSize: 512 }); an.thing = node('Analyser', { fftSize: 512 });
+  const sink = node('Gain', { gain: 0 }); sink.connect(master); an.kan.connect(sink); an.thing.connect(sink); // keep analysers pulled
   const r = AC.sampleRate, L = r * 8, drone = AC.createBuffer(2, L, r);
   for (let ch = 0; ch < 2; ch++) { const d = drone.getChannelData(ch); for (let i = 0; i < L; i++) { const t = i / r; d[i] = .3 * (.2 * Math.sin(2 * Math.PI * 41.25 * t) + .14 * Math.sin(2 * Math.PI * (41.5 + ch * .125) * t) + .06 * Math.sin(2 * Math.PI * 61.875 * t) * (.6 + .4 * Math.sin(2 * Math.PI * .125 * t)) + .025 * Math.sin(2 * Math.PI * 123.75 * t) * (.5 + .5 * Math.sin(2 * Math.PI * .25 * t))); } } // ~-25 dB bed under the SFX
   buffers['#drone'] = drone;
 }
 async function loadAll(onProg) {
   const names = new Set(Object.values(AMB_SRC).filter(n => n[0] !== '#'));
-  SHOTS.forEach(s => s.seq.forEach(e => { if (e.a) names.add(e.a); }));
+  SHOTS.forEach(s => s.seq.forEach(e => { if (e.a) names.add(e.a); if (e.v) names.add(e.v); }));
   const list = [...names]; let done = 0;
   await Promise.all(list.map(async n => { const r = await fetch(`audio/${n}.mp3`); if (!r.ok) throw new Error(n); buffers[n] = await AC.decodeAudioData(await r.arrayBuffer()); onProg(++done, list.length); }));
 }
 // ---------- timeline layout: each part fills its script timecode ----------
 function walk(s, unit) {
-  let cur = 0; const ev = [], m = {};
+  const gap = PARTS[s.pt - 1].gap ?? GAP; let cur = 0; const ev = [], m = {};
   s.seq.forEach(e => {
     if (e.w !== undefined) { if (e.m) m[e.m] = cur; cur += e.w + (e.grow ? e.grow * unit : 0); return; }
     if (e.at !== undefined) { ev.push({ ...e, t: e.at }); return; }
     if (e.m) m[e.m] = cur;
-    if (e.s) { const d = est(e.s); ev.push({ ...e, t: cur, d }); cur += d + GAP; }
+    if (e.s) { const d = vlen(e); ev.push({ ...e, t: cur, d }); cur += d + gap; }
     else if (!e.m || e.a || e.amb) ev.push({ ...e, t: cur });
   });
   ev.sort((a, b) => a.t - b.t); s.ev = ev; s.m = m; s.nat = cur + (s.tail ?? 1); s.d = s.nat + (s.grow ?? .5) * unit;
@@ -64,10 +74,24 @@ function playClip(e) {
   src.start(); const rec = { src, g }; active.add(rec); src.onended = () => active.delete(rec);
   return buf.duration;
 }
+function playVoice(e) {
+  const buf = buffers[e.v]; if (!buf) return;
+  const src = AC.createBufferSource(); src.buffer = buf; const g = AC.createGain(); g.gain.value = 1;
+  src.connect(g); g.connect(voiceBus);
+  if (e.who === KAN) { g.connect(chains.sendKan); g.connect(an.kan); } else if (e.who === IT) { g.connect(chains.sendThing); g.connect(an.thing); }
+  src.start(); const rec = { src, g }; active.add(rec); src.onended = () => active.delete(rec);
+  duck(buf.duration);
+}
+// SFX and ambience dip ~5 dB while someone speaks, then come back
+function duck(dur) {
+  const now = AC.currentTime, p = bed.gain; duckUntil = Math.max(duckUntil, now + dur);
+  p.cancelScheduledValues(now); p.setValueAtTime(p.value, now); p.linearRampToValueAtTime(.56, now + .15);
+  p.setValueAtTime(.56, duckUntil); p.linearRampToValueAtTime(1, duckUntil + .6);
+}
 function setAmb(name, gain, fade = .6) {
   const now = AC.currentTime; let a = ambs[name];
   if (!a && gain <= .0001) return;
-  if (!a) { const src = AC.createBufferSource(); src.buffer = buffers[AMB_SRC[name]]; src.loop = true; const g = AC.createGain(); g.gain.value = 0; src.connect(g); g.connect(name === 'duct' ? chains.duct : master); src.start(now, name === 'drone' ? 0 : Math.random() * (src.buffer.duration - .5)); a = ambs[name] = { src, g }; }
+  if (!a) { const src = AC.createBufferSource(); src.buffer = buffers[AMB_SRC[name]]; src.loop = true; const g = AC.createGain(); g.gain.value = 0; src.connect(g); g.connect(name === 'duct' ? chains.duct : bed); src.start(now, name === 'drone' ? 0 : Math.random() * (src.buffer.duration - .5)); a = ambs[name] = { src, g }; }
   a.g.gain.cancelScheduledValues(now); a.g.gain.setValueAtTime(a.g.gain.value, now); a.g.gain.linearRampToValueAtTime(gain, now + Math.max(.02, fade));
   if (gain <= .0001) { const old = a; setTimeout(() => { if (ambs[name] === old) { try { old.src.stop(); } catch (e) { } delete ambs[name]; } }, (fade + .2) * 1000); }
 }
@@ -77,6 +101,7 @@ function killAll() {
   active.forEach(r => { r.g.gain.cancelScheduledValues(now); r.g.gain.setValueAtTime(r.g.gain.value, now); r.g.gain.linearRampToValueAtTime(0, now + .03); try { r.src.stop(now + .05); } catch (e) { } });
   active.clear();
   for (const n in ambs) { const a = ambs[n]; a.g.gain.cancelScheduledValues(now); a.g.gain.setValueAtTime(a.g.gain.value, now); a.g.gain.linearRampToValueAtTime(0, now + .03); try { a.src.stop(now + .06); } catch (e) { } delete ambs[n]; }
+  bed.gain.cancelScheduledValues(now); bed.gain.setValueAtTime(1, now); duckUntil = 0;
   clearSubs();
 }
 // ---------- subtitles (+ mouth movement for whoever is speaking) ----------
@@ -87,17 +112,19 @@ function addSub(e) {
   el.appendChild(document.createTextNode(e.who ? `“${e.s}”` : e.s));
   $('subs').appendChild(el); subs.push({ el, until: AC.currentTime + e.d, who: e.who }); while (subs.length > 2) subs.shift().el.remove();
 }
+const lvBuf = new Float32Array(512);
+function level(a) { if (!a) return 0; a.getFloatTimeDomainData(lvBuf); let s = 0; for (let i = 0; i < 512; i++) s += lvBuf[i] * lvBuf[i]; return clamp(Math.sqrt(s / 512)); }
 function clearSubs() { subs.forEach(s => s.el.remove()); subs = []; }
 function tickSubs() {
   const now = AC.currentTime; subs = subs.filter(s => now > s.until ? (s.el.remove(), false) : true);
-  const k = subs.some(s => s.who === KAN), th = subs.some(s => s.who === IT);
-  TALK.kan = k ? clamp(.5 + .5 * Math.sin(now * 17) * Math.sin(now * 5.3)) : TALK.kan * .7;
-  TALK.thing = th ? clamp(.4 + .6 * Math.abs(Math.sin(now * 3.1))) : TALK.thing * .85;
+  TALK.kan = Math.max(clamp(level(an.kan) * 7), TALK.kan * .7);
+  TALK.thing = Math.max(clamp(level(an.thing) * 6), TALK.thing * .85);
 }
 // ---------- transport ----------
 function fire(e) {
   if (e.amb) { setAmb(e.amb, e.g, e.f); return; }
   if (e.a) playClip(e);
+  if (e.v) playVoice(e);
   if (e.s && $('subTog').checked) addSub(e);
 }
 function goTo(i, off = 0, hard = true) {
