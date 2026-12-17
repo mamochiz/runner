@@ -1,0 +1,43 @@
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;color:#d8dbe2;font-family:"Sarabun","Noto Sans Thai",sans-serif}
+#app{display:flex;flex-direction:column;height:100%}
+#stage{position:relative;flex:1;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000}
+#cv{max-width:100%;max-height:100%;aspect-ratio:16/9;width:auto;height:100%;display:block}
+#hud{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;justify-content:space-between;align-items:center}
+#shotTag{align-self:flex-start;margin:14px 18px;font:400 13px "Chakra Petch",monospace;letter-spacing:.06em;color:#8f98aa;opacity:.85;text-shadow:0 1px 2px #000}
+#desc{position:absolute;top:40px;left:18px;max-width:46ch;font-size:14px;color:#aab2c2;background:rgba(0,0,0,.45);padding:6px 10px;border-left:2px solid #556;display:none}
+#subs{margin-bottom:5.5vh;text-align:center;max-width:80%;min-height:2em}
+.sub{display:block;font-size:clamp(16px,2.4vw,30px);line-height:1.35;color:#f1f1ec;text-shadow:0 0 6px #000,0 2px 3px #000;margin-top:4px;transition:opacity .25s}
+.sub .who{font-size:.62em;color:#9aa6bb;margin-right:.6em;letter-spacing:.04em}
+.sub.cap{font-style:italic;color:#9aa4b4;font-size:clamp(13px,1.6vw,20px)}
+.sub.spk{color:#ffe0c8}
+#intro{position:absolute;inset:0;background:radial-gradient(ellipse at center,#2a0c08 0%,#000 75%);display:flex;align-items:center;justify-content:center;text-align:center;z-index:5}
+.introInner{max-width:640px;padding:24px}
+.kicker{font:400 13px "Chakra Petch",monospace;color:#6f7a90;letter-spacing:.14em}
+#intro h1{font-weight:300;font-size:clamp(48px,9vw,104px);margin:.15em 0;letter-spacing:.04em;color:#efe2c8}
+.log{font-size:19px;color:#b9bfcc}
+.rule{font-size:14px;color:#7c869a}
+#startBtn{font:600 18px "Sarabun",sans-serif;background:#efe2c8;color:#05070c;border:0;padding:12px 34px;border-radius:2px;cursor:pointer}
+#startBtn:disabled{opacity:.5;cursor:wait}
+#loadMsg{margin-top:12px;font-size:13px;color:#7c869a;min-height:1.2em}
+#bar{background:#07090e;border-top:1px solid #151a24;padding:6px 12px 8px;user-select:none}
+#timeline{display:flex;height:10px;gap:1px;cursor:pointer;margin-bottom:6px}
+#timeline .seg{position:relative;background:#1a2030;flex-grow:1;overflow:hidden}
+#timeline .seg.act{background:#2a3348}
+#timeline .seg .fill{position:absolute;inset:0;width:0;background:#8b95aa}
+#timeline .seg.done .fill{width:100%;background:#4b5468}
+#timeline .seg.scStart{margin-left:3px}
+#controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+#controls button{background:#141a26;color:#cfd5e0;border:1px solid #232b3b;width:34px;height:28px;border-radius:3px;cursor:pointer;font-size:13px}
+#controls button:hover{background:#1e2636}
+#clock{font:400 13px "Chakra Petch",monospace;color:#8f98aa;min-width:88px}
+#scenes{display:flex;gap:4px;flex-wrap:wrap;flex:1}
+#scenes button{width:auto!important;padding:0 8px;font:400 12px "Sarabun",sans-serif!important}
+#scenes button.act{background:#2c3548;border-color:#4a5670}
+.tog{color:#8f98aa;display:flex;align-items:center;gap:4px}
+@media (max-width:700px){#scenes{display:none}}
+#intro h1{font-size:clamp(30px,5.2vw,62px);line-height:1.2;white-space:nowrap}
+.introInner{max-width:820px}
+#timeline .seg .fill{background:#c4573f}
+#scenes button.act{background:#4a1d16;border-color:#8a3a2c}
+.sub{font-weight:400}

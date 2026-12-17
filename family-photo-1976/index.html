@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ภาพถ่ายครอบครัวที่หายไปหนึ่งคน — แอนิเมชัน</title>
+<meta name="claude:search" content="แอนิเมชันเล่าเรื่องสยองขวัญไทย ภาพถ่ายครอบครัวที่หายไปหนึ่งคน ปี 1976 ช่างล้างฟิล์มในห้องมืดแสงแดงพบความลับของครอบครัวที่ถูกไฟไหม้ จากม้วนฟิล์มที่คุณหมอปรีชานำมา 5 องก์ 16 ฉาก ภาพแบนสีพื้นโทนยุค 70 พร้อมเสียงผู้บรรยาย เสียงพากย์ตัวละครภาษาไทย เสียงประกอบ และคำบรรยาย เล่น หยุด ข้ามช็อต หรือเลือกฉากได้">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" width="1280" height="720"></canvas>
+    <div id="hud">
+      <div id="shotTag"></div>
+      <div id="desc"></div>
+      <div id="subs"></div>
+    </div>
+    <div id="intro">
+      <div class="introInner">
+        <div class="kicker">เรื่องเล่าสยองขวัญ · พ.ศ. 2519 / ค.ศ. 1976</div>
+        <h1>ภาพถ่ายครอบครัว<br>ที่หายไปหนึ่งคน</h1>
+        <p class="log">ช่างล้างฟิล์มรับม้วนฟิล์มเก่าจากบ้านที่ถูกไฟไหม้ทั้งครอบครัว ในทุกภาพมีสี่คน แต่ใครเป็นคนกดชัตเตอร์</p>
+        <p class="rule">5 องก์ · 16 ฉาก · พากย์เสียงภาษาไทย<br>แนะนำให้ใส่หูฟังและปิดไฟ</p>
+        <button id="startBtn">▶ เริ่มชม</button>
+        <div id="loadMsg"></div>
+      </div>
+    </div>
+  </div>
+  <div id="bar">
+    <div id="timeline"></div>
+    <div id="controls">
+      <button id="prevBtn" title="ช็อตก่อนหน้า (←)">⏮</button>
+      <button id="playBtn" title="เล่น/หยุด (Space)">▶</button>
+      <button id="nextBtn" title="ช็อตถัดไป (→)">⏭</button>
+      <span id="clock">0:00</span>
+      <div id="scenes"></div>
+      <label class="tog"><input type="checkbox" id="subTog" checked> คำบรรยาย</label>
+      <label class="tog"><input type="checkbox" id="descTog"> คำอธิบายภาพ</label>
+    </div>
+  </div>
+</div>
+<script src="draw.js"></script>
+<script src="photos.js"></script>
+<script src="lines.js"></script>
+<script src="shots.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
