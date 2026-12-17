@@ -230,15 +230,43 @@ function lerpDeep(a, b, t) {
 }
 function lerpPose(A, B, t) { return lerpDeep(A, B, clamp(t)); }
 function wobble(p, t, a = 3, k = 0) { // breathe/undulate all limb points
-  return { ...p, limbs: p.limbs.map((L, j) => ({ ...L, p: L.p.map(([x, y], i) => i ? [x + nz(t * 1.3 + i, j + k) * a * i * .4, y + nz(t * 1.1 + i, j + 3 + k) * a * i * .4] : [x, y]) })) };
+  return { ...p, limbs: p.limbs.map((L, j) => { const n = L.p.length, g = L.leg ? (L.foot > .5 ? .3 : .6) : 1; return { ...L, p: L.p.map(([x, y], i) => { const e = L.leg && L.foot > .5 ? Math.sin(i / (n - 1) * Math.PI) : i * .4; return i ? [x + nz(t * 1.3 + i, j + k) * a * e * g, y + nz(t * 1.1 + i, j + 3 + k) * a * e * g * (L.leg ? .3 : 1)] : [x, y]; }) }; }) };
+}
+// sample a Catmull-Rom curve through pts (same shape smoothD draws)
+function sampleCR(pts, per = 10) {
+  const out = [], n = pts.length, P_ = i => pts[clamp(i, 0, n - 1)];
+  for (let i = 0; i < n - 1; i++) {
+    const [a, b, c, d] = [P_(i - 1), P_(i), P_(i + 1), P_(i + 2)];
+    for (let k = 0; k < per; k++) { const t = k / per, t2 = t * t, t3 = t2 * t;
+      out.push([0, 1].map(j => .5 * (2 * b[j] + (-a[j] + c[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (-a[j] + 3 * b[j] - 3 * c[j] + d[j]) * t3))); }
+  }
+  out.push(pts[n - 1]); return out;
+}
+// a limb as one filled outline whose width follows a profile: thick at the root, thin at the end, flesh sagging in between
+function limbOutline(pts, wf) {
+  const q = sampleCR(pts), n = q.length, L = [], Rr = [];
+  for (let i = 0; i < n; i++) {
+    const a = q[Math.max(0, i - 1)], b = q[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+    const w = wf(i / (n - 1)) / 2, nx = -dy / m * w, ny = dx / m * w;
+    L.push([q[i][0] + nx, q[i][1] + ny]); Rr.push([q[i][0] - nx, q[i][1] - ny]);
+  }
+  const pt = ([x, y]) => f2(x) + ' ' + f2(y), r0 = wf(1) / 2, r1 = wf(0) / 2;
+  return 'M' + L.map(pt).join('L') + `A${f2(r0)} ${f2(r0)} 0 0 1 ` + pt(Rr[n - 1]) + 'L' + Rr.slice().reverse().map(pt).join('L') + `A${f2(r1)} ${f2(r1)} 0 0 1 ` + pt(L[0]) + 'Z';
 }
 function thing(c, pose, o = {}) {
   const sk = o.mono || P.thing, skD = o.mono || P.thingD, skH = o.mono ? null : P.thingH;
   const limb = (L, dark) => {
     const col = dark ? skD : sk;
-    if (!o.mono) c.curve(L.p, 'rgba(40,36,30,.55)', L.w + 4);
-    c.curve(L.p, col, L.w);
-    if (skH && !dark) { c.push(); c.alpha *= .35; c.curve(L.p.map(([x, y]) => [x - L.w * .18, y - L.w * .22]), skH, L.w * .2); c.pop(); }
+    // legs: heavy thigh draining down to a thin ankle; arms: long and evenly thinning
+    const wf = L.leg ? u => L.w * (1.55 - 1.0 * u + .1 * Math.sin(u * Math.PI * 2.2)) : u => L.w * (1.2 - .5 * u + .1 * Math.sin(u * Math.PI));
+    const d = limbOutline(L.p, wf);
+    c.path(d, col, o.mono ? 'none' : 'rgba(40,36,30,.6)', 2);
+    if (skH && !dark) { c.push(); c.alpha *= .3; c.curve(L.p.map(([x, y]) => [x - L.w * .2, y - L.w * .15]), skH, L.w * .18); c.pop(); }
+    if (L.leg && L.foot > .05) { // no bones to stand on: the foot spreads flat on the floor like a dropped glove
+      const n = L.p.length, [x1, y1] = L.p[n - 1], fw = L.w * (1.2 + L.foot * 1.1), fd = L.dir ?? 1;
+      c.path(`M${f2(x1 - fw * .55 * fd)} ${f2(y1 + 1)}Q${f2(x1)} ${f2(y1 - L.w * .9)} ${f2(x1 + fw * 1.25 * fd)} ${f2(y1 + 1)}Q${f2(x1 + fw * .5 * fd)} ${f2(y1 + L.w * .35)} ${f2(x1 - fw * .55 * fd)} ${f2(y1 + 1)}Z`, col, o.mono ? 'none' : 'rgba(40,36,30,.6)', 1.5);
+      return;
+    }
     if (L.f) { // long fingers fanning out from the end
       const n = L.p.length, [x1, y1] = L.p[n - 1], [x0, y0] = L.p[n - 2], a = Math.atan2(y1 - y0, x1 - x0), sp = L.sp ?? .9;
       for (let i = 0; i < 5; i++) {
@@ -276,21 +304,23 @@ function thing(c, pose, o = {}) {
 }
 // poses in a corner frame: origin = where wall meets ceiling, x into the room, y down, floor at y=560
 const POSE = {
-  fold: { body: [70, 52, 36, 28, -.5], neck: [[58, 34], [92, 72], [112, 88]], head: [112, 100, 24, 2.0], gape: 0, nw: 13, limbs: [
-    { p: [[48, 40], [130, 14], [56, 50], [138, 70], [70, 88]], w: 11, f: 22, back: true },
-    { p: [[86, 46], [178, 24], [96, 72], [188, 98], [112, 122]], w: 12, f: 26 },
-    { p: [[40, 70], [10, 130], [66, 110], [18, 162], [48, 192]], w: 13, f: 12, back: true },
-    { p: [[78, 74], [52, 152], [122, 128], [70, 188], [114, 208]], w: 14, f: 12 }] },
+  // pressed into the corner, every limb folded flat in its own lane like a stack of paper: arms along the ceiling, legs down the wall
+  fold: { body: [50, 48, 30, 24, -.7], neck: [[64, 58], [88, 76], [98, 92]], head: [98, 112, 22, 2.35], gape: 0, nw: 12, limbs: [
+    { p: [[60, 28], [186, 22], [96, 15], [190, 9], [104, 4]], w: 8, f: 16, sp: .7, back: true },
+    { p: [[78, 42], [204, 40], [112, 33], [208, 27], [120, 21]], w: 9, f: 20, sp: .8 },
+    { p: [[26, 66], [18, 188], [12, 98], [7, 192], [4, 108]], w: 8, leg: true, foot: 0, back: true },
+    { p: [[42, 74], [40, 204], [34, 110], [28, 208], [24, 122]], w: 9, leg: true, foot: 0 }] },
   drip: { body: [40, 250, 26, 100, .04], neck: [[34, 170], [62, 176], [80, 204]], head: [82, 226, 24, 1.4], gape: .2, nw: 12, limbs: [
-    { p: [[26, 196], [14, 270], [20, 340], [12, 420], [22, 500]], w: 11, f: 26, back: true },
-    { p: [[48, 200], [60, 290], [42, 370], [62, 450], [52, 535]], w: 12, f: 30 },
-    { p: [[28, 330], [14, 250], [24, 160], [12, 86], [18, 16]], w: 12, f: 12, back: true },
-    { p: [[48, 334], [58, 250], [42, 166], [58, 94], [44, 22]], w: 13, f: 12 }] },
+    { p: [[26, 196], [16, 270], [22, 345], [14, 420], [22, 500]], w: 9, f: 26, back: true },
+    { p: [[48, 200], [58, 290], [44, 370], [60, 450], [52, 535]], w: 10, f: 30 },
+    { p: [[28, 330], [18, 250], [24, 170], [14, 90], [18, 16]], w: 9, leg: true, foot: 0, back: true },
+    { p: [[48, 334], [56, 250], [44, 170], [56, 94], [44, 22]], w: 10, leg: true, foot: 0 }] },
+  // standing: legs hang straight under the weight and buckle softly the wrong way; feet spread flat on the floor
   stand: { body: [170, 326, 30, 64, .08], neck: [[168, 266], [178, 240], [194, 226]], head: [208, 206, 26, .55], gape: .1, nw: 13, limbs: [
-    { p: [[150, 280], [132, 360], [150, 432], [130, 500], [144, 548]], w: 11, f: 30, back: true },
-    { p: [[192, 282], [216, 370], [196, 442], [222, 512], [208, 554]], w: 12, f: 32 },
-    { p: [[156, 384], [178, 440], [150, 488], [170, 532], [150, 560]], w: 13, f: 12, back: true },
-    { p: [[184, 388], [210, 446], [180, 494], [202, 534], [192, 560]], w: 14, f: 12 }] },
+    { p: [[150, 280], [140, 360], [147, 432], [138, 492], [143, 526]], w: 9, f: 30, back: true },
+    { p: [[192, 282], [206, 370], [200, 442], [210, 500], [205, 530]], w: 10, f: 30 },
+    { p: [[156, 362], [150, 424], [160, 476], [152, 522], [148, 557]], w: 13, leg: true, foot: 1, dir: -1, back: true },
+    { p: [[184, 366], [194, 430], [184, 482], [196, 526], [192, 557]], w: 14, leg: true, foot: 1 }] },
 };
 // a figure standing in the far dark (opening silhouette)
 function silhouette(c, x, y, s, t, col) {
