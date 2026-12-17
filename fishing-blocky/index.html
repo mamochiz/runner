@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ตกปลาริมทะเล แบบตัวต่อบล็อก</title>
+<meta name="claude:search" content="A looping vertical animation in a blocky 3D toy-game style: a box-shaped character on a block pier casts, waits, gets a bite, reels in, lifts the fish and drops it in a bucket, with block clouds, a block island, cube splashes and a game-like HUD with a catch counter and chat bubbles. Drawn with SVG, CSS and JavaScript, no canvas. Viewers can pause and turn on sound.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Mitr:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#16202b;color:#eef3f7;font:16px/1.5 'Mitr',system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:10px}
+#view{position:relative;flex:none}
+#stage{position:absolute;left:0;top:0;width:720px;height:1280px;transform-origin:0 0;overflow:hidden;border-radius:14px}
+#stage svg{display:block;width:720px;height:1280px}
+#hud{position:absolute;left:24px;top:24px;display:flex;align-items:center;gap:12px;padding:10px 20px 10px 12px;background:#0d1620b8;border-radius:14px;font:600 30px/1 'Mitr',sans-serif;color:#fff}
+#hud i{display:grid;place-items:center;width:46px;height:46px;border-radius:10px;background:#2fa3e6;font-style:normal;font-size:28px}
+#pop{position:absolute;left:24px;top:96px;padding:8px 16px;background:#22b35e;border-radius:10px;font:600 24px/1.2 'Mitr',sans-serif;color:#fff;opacity:0;transform:translateX(-20px);transition:opacity .25s,transform .25s}
+#pop.show{opacity:1;transform:none}
+#bar{display:flex;gap:12px}
+button{min-height:44px;padding:8px 18px;font:500 18px/1 'Mitr',sans-serif;color:#fff;background:#2fa3e6;border:0;border-radius:10px;box-shadow:0 4px 0 #1a6c9c;cursor:pointer}
+button:active{transform:translateY(3px);box-shadow:0 1px 0 #1a6c9c}
+button:focus-visible{outline:3px solid #ffd23f;outline-offset:4px}
+.render{padding:0;display:block}.render #bar{display:none}.render #view{width:720px;height:1280px}.render #stage{border-radius:0}
+</style>
+</head>
+<body>
+<div id="view">
+<div id="stage">
+<svg viewBox="0 0 720 1280" aria-label="ตัวละครทรงบล็อกยืนตกปลาบนท่าเรือ">
+  <defs>
+    <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9bea"/><stop offset=".55" stop-color="#8fd0ff"/><stop offset="1" stop-color="#d6f1ff"/></linearGradient>
+    <linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2ab0d8"/><stop offset=".4" stop-color="#1b8fc4"/><stop offset="1" stop-color="#0f5f9a"/></linearGradient>
+  </defs>
+  <rect width="720" height="660" fill="url(#skyG)"/>
+  <g id="far"></g>
+  <rect y="640" width="720" height="640" fill="url(#seaG)"/>
+  <g id="sea"></g>
+  <g id="farfx"></g>
+  <g id="bobber"></g>
+  <path id="line" fill="none" stroke="#f2f6f9" stroke-width="2" stroke-opacity=".95"/>
+  <g id="fish"></g>
+  <g id="pier"></g>
+  <g id="bucketBack"></g>
+  <g id="hero"></g>
+  <g id="bucketFront"></g>
+  <g id="nearfx"></g>
+  <g id="ui"></g>
+</svg>
+<div id="hud"><i>🐟</i>จับได้ <b id="count">0</b></div>
+<div id="pop">+1 ปลาใหม่!</div>
+</div>
+</div>
+<div id="bar">
+  <button id="playBtn" type="button">❚❚ หยุด</button>
+  <button id="soundBtn" type="button">🔈 เปิดเสียง</button>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
+const set = (id, attrs) => { const e = typeof id === 'string' ? $(id) : id; for (const k in attrs) e.setAttribute(k, attrs[k]); };
+const f1 = n => n.toFixed(1);
+
+/* =================== block renderer: extrude a flat polygon into a prism =================== */
+const D = {x: 16, y: -12};                          // depth direction (oblique projection, back goes up-right)
+function shade(hex, k) {
+  const n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * k))));
+  return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+}
+const pts = ps => ps.map(p => `${f1(p.x)} ${f1(p.y)}`).join(' L');
+// returns SVG markup for the prism; depth scale s lets small things be thinner
+function prism(ps, color, s = 1, stroke = true) {
+  const d = {x: D.x * s, y: D.y * s};
+  let area = 0; for (let i = 0; i < ps.length; i++) { const a = ps[i], b = ps[(i + 1) % ps.length]; area += a.x * b.y - b.x * a.y; }
+  const sgn = area > 0 ? 1 : -1;
+  let out = '';
+  const ol = stroke ? ' stroke="#0d1620" stroke-opacity=".35" stroke-width="1.5" stroke-linejoin="round"' : '';
+  for (let i = 0; i < ps.length; i++) {
+    const a = ps[i], b = ps[(i + 1) % ps.length];
+    const n = {x: (b.y - a.y) * sgn, y: -(b.x - a.x) * sgn};          // outward normal (screen space, y down)
+    if (n.x * d.x + n.y * d.y <= 0) continue;
+    const len = Math.hypot(n.x, n.y) || 1, up = -n.y / len, right = n.x / len;
+    const k = .62 + up * .38 + right * .08;
+    out += `<path d="M${pts([a, b, {x: b.x + d.x, y: b.y + d.y}, {x: a.x + d.x, y: a.y + d.y}])}Z" fill="${shade(color, k)}"${ol}/>`;
+  }
+  return out + `<path d="M${pts(ps)}Z" fill="${color}"${ol}/>`;
+}
+const box = (x, y, w, h, c, s = 1) => prism([{x, y}, {x: x + w, y}, {x: x + w, y: y + h}, {x, y: y + h}], c, s);
+function limb(a, b, w, c, ext = 0, s = 1) {
+  const L = Math.hypot(b.x - a.x, b.y - a.y) || 1, u = {x: (b.x - a.x) / L, y: (b.y - a.y) / L}, n = {x: -u.y * w / 2, y: u.x * w / 2};
+  const A = {x: a.x - u.x * ext, y: a.y - u.y * ext}, B = {x: b.x + u.x * ext, y: b.y + u.y * ext};
+  return prism([{x: A.x + n.x, y: A.y + n.y}, {x: B.x + n.x, y: B.y + n.y}, {x: B.x - n.x, y: B.y - n.y}, {x: A.x - n.x, y: A.y - n.y}], c, s);
+}
+
+/* =================== static world =================== */
+const HORIZON = 640;
+let far = '';
+far += box(500, 150, 90, 90, '#ffe14d', .4);                                   // square sun
+// block island with a block palm
+far += box(40, 600, 200, 40, '#e8cf8a', .8) + box(70, 572, 140, 30, '#4cbf4c', .8) + box(110, 548, 70, 26, '#3aa63a', .8);
+for (let i = 0; i < 5; i++) far += box(150 + i * 2, 548 - (i + 1) * 22, 14, 22, '#9a6a3e', .5);
+far += box(110, 420, 100, 18, '#38b04a', .6) + box(136, 400, 50, 20, '#2f9a40', .6) + box(96, 438, 26, 16, '#38b04a', .5) + box(198, 438, 26, 16, '#38b04a', .5);
+// distant block lighthouse
+far += box(600, 520, 40, 120, '#f4f4f4', .5) + box(600, 548, 40, 18, '#e0483e', .5) + box(600, 590, 40, 18, '#e0483e', .5) + box(594, 496, 52, 24, '#3d4652', .5) + box(606, 500, 28, 16, '#ffe14d', .3);
+$('far').innerHTML = far;
+// clouds: groups of blocks that drift
+const clouds = [{x: 60, y: 160, v: 10, k: 1}, {x: 330, y: 300, v: 16, k: .8}, {x: 560, y: 430, v: 12, k: .6}].map(c => {
+  const g = mk('g', {}, $('far'));
+  const w = 160 * c.k;
+  g.innerHTML = box(0, 0, w, 34 * c.k, '#ffffff', .9) + box(w * .18, -26 * c.k, w * .5, 28 * c.k, '#ffffff', .9) + box(w * .55, -14 * c.k, w * .3, 16 * c.k, '#ffffff', .9);
+  return {...c, w, g};
+});
+// sea glints: flat white tiles scrolling sideways
+const glints = [];
+for (let i = 0; i < 46; i++) {
+  const r = (Math.sin(i * 91.7) * 43758.5) % 1, r2 = (Math.sin(i * 12.3) * 9231.7) % 1;
+  const y = HORIZON + 12 + Math.abs(r2) * 620, depth = (y - HORIZON) / 640;
+  glints.push({x: Math.abs(r) * 760, y, w: 10 + depth * 40, h: 3 + depth * 6, v: 6 + depth * 26, el: mk('rect', {fill: '#e6f7ff', opacity: f1(.35 + depth * .4)}, $('sea'))});
+}
+// pier: plank deck + posts
+let pier = '';
+for (const x of [20, 150, 290]) pier += box(x, 1060, 30, 230, '#7a4a28', .9);
+for (let x = 0; x < 340; x += 42) pier += box(x, 1030, 40, 30, x % 84 ? '#b8773e' : '#c88a4d', 1.4);
+$('pier').innerHTML = pier;
+const BUCKET = {x: 104, y: 980};
+$('bucketBack').innerHTML = box(BUCKET.x - 34, BUCKET.y - 6, 68, 10, '#1d3d5c', 1.2);
+$('bucketFront').innerHTML = box(BUCKET.x - 36, BUCKET.y, 72, 50, '#3f8fd0', 1.2) + box(BUCKET.x - 36, BUCKET.y + 16, 72, 10, '#2c6ea8', 1.2);
+
+/* =================== timeline (same choreography as the other versions) =================== */
+const LOOP = 22;
+const FEET = {x: 230, y: 1030};
+const PIVOT = {x: 64, y: -64};                 // rod hand, in the hip frame
+const ROD_L = 330;
+const LAND = {x: 590, y: 905}, SHORE = {x: 470, y: 975};
+const FISH_C = [['#f29a38', '#ffd9a8'], ['#8a9cff', '#dfe4ff'], ['#ff6b8b', '#ffd0db'], ['#46c98a', '#c8f5dc']];
+const ease = {l: p => p, i: p => p * p * p, o: p => 1 - Math.pow(1 - p, 3), io: p => p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2};
+function key(t, ks) {
+  if (t <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) if (t <= ks[i][0]) { const [t0, v0] = ks[i - 1], [t1, v1, e = 'io'] = ks[i]; return v0 + (v1 - v0) * ease[e]((t - t0) / (t1 - t0 || 1)); }
+  return ks[ks.length - 1][1];
+}
+const K_ANG = [[0, -52], [2.1, -52], [2.65, -120, 'io'], [2.92, -26, 'i'], [4.2, -40, 'o'], [10, -40], [10.35, -60, 'o'], [14, -62], [14.7, -80, 'o'], [18.2, -80], [19, -62, 'io'], [21, -52, 'io']];
+const K_BEND = [[0, 0], [2.65, 0], [2.8, -.14, 'o'], [2.92, .14, 'o'], [3.4, 0, 'o'], [10, 0], [10.25, .5, 'o'], [14, .42], [14.6, .3], [18.2, .22], [19, 0, 'o']];
+const K_LEAN = [[0, 0], [2.1, 0], [2.65, -6, 'io'], [2.92, 8, 'i'], [3.6, 0, 'o'], [10, 0], [10.3, -12, 'o'], [14, -10], [14.7, -3, 'o'], [18.2, -3], [19, 0]];
+const K_SQUAT = [[0, 0], [10, 0], [10.3, 14, 'o'], [14, 12], [14.7, 0, 'o'], [15.1, -26, 'o'], [15.45, 0, 'i'], [15.8, -26, 'o'], [16.15, 0, 'i']];
+
+let T = 0, playing = true, count = 0, clock = 0, loopN = 0;
+const pend = {x: 0, y: 0, vx: 0, vy: 0, len: 70};
+let fishPos = {x: 0, y: 0}, castFrom = null, tossFrom = null, jumpFrom = null, cubes = [];
+
+const rot = (p, deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return {x: p.x * c - p.y * s, y: p.x * s + p.y * c}; };
+function joint(a, b, l1, l2, pick) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.max(1, Math.min(l1 + l2 - .5, Math.hypot(dx, dy)));
+  const ang = Math.acos(Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)))), base = Math.atan2(dy, dx);
+  const c1 = {x: a.x + Math.cos(base + ang) * l1, y: a.y + Math.sin(base + ang) * l1}, c2 = {x: a.x + Math.cos(base - ang) * l1, y: a.y + Math.sin(base - ang) * l1};
+  return pick(c1, c2);
+}
+const fwd = (c1, c2) => c1.x > c2.x ? c1 : c2, down = (c1, c2) => c1.y > c2.y ? c1 : c2;
+
+const SKIN = '#f2c79b', SHIRT = '#ff7a3d', SHIRT_D = '#d95f27', PANTS = '#3b4f7a', PANTS_D = '#2c3c60', SHOE = '#2b2f36', CAP = '#27b4a0';
+
+function update(t, dt) {
+  const fight = t > 10.2 && t < 14;
+  const breathe = Math.sin(t * 2.2);
+  let ang = key(t, K_ANG), bend = key(t, K_BEND), lean = key(t, K_LEAN) + breathe * .5;
+  if (fight) { ang += Math.sin(t * 9) * 3 + Math.sin(t * 23) * 1.5; bend += Math.sin(t * 17) * .05; lean += Math.sin(t * 11) * 1.5; }
+  const squat = key(t, K_SQUAT);
+  const jumping = squat < 0;
+  const hipW = {x: FEET.x - lean * .6, y: FEET.y - 116 + squat};
+  const W = p => { const r = rot(p, lean); return {x: hipW.x + r.x, y: hipW.y + r.y}; };
+  const quad = ps => ps.map(W);
+
+  // rod geometry in the hip frame
+  const a = ang * Math.PI / 180, dir = {x: Math.cos(a), y: Math.sin(a)}, perp = {x: -dir.y, y: dir.x};
+  const P = PIVOT;
+  const tipL = {x: P.x + ROD_L * (dir.x * Math.cos(bend) + perp.x * Math.sin(bend)), y: P.y + ROD_L * (dir.y * Math.cos(bend) + perp.y * Math.sin(bend))};
+  const ctlL = {x: P.x + dir.x * ROD_L * .55, y: P.y + dir.y * ROD_L * .55};
+  const pivW = W(P), tipW = W(tipL), ctlW = W(ctlL), buttW = W({x: P.x - dir.x * 66, y: P.y - dir.y * 66});
+  const hBW = W({x: P.x - dir.x * 52, y: P.y - dir.y * 52});
+  const sh = W({x: 6, y: -96});
+
+  // legs: feet planted (lifted while jumping)
+  const lift = jumping ? -squat * .9 : 0;
+  const footB = {x: FEET.x - 14, y: FEET.y - lift}, footF = {x: FEET.x + 18, y: FEET.y - lift};
+  const kB = joint(hipW, footB, 58, 58, fwd), kF = joint(hipW, footF, 58, 58, fwd);
+
+  let h = '';
+  // back leg, back arm
+  h += limb(hipW, kB, 30, PANTS_D, 4) + limb(kB, footB, 28, PANTS_D, 2) + box(footB.x - 16, footB.y - 14, 40, 16, '#1e2227');
+  const eB = joint(sh, hBW, 50, 50, down);
+  h += limb(sh, eB, 26, SHIRT_D, 6) + limb(eB, hBW, 24, '#d9a77b', 2);
+  // torso (hoodie) with a pocket stripe
+  h += prism(quad([{x: -28, y: -112}, {x: 30, y: -112}, {x: 32, y: 4}, {x: -30, y: 4}]), SHIRT);
+  h += prism(quad([{x: -30, y: -8}, {x: 32, y: -8}, {x: 32, y: 4}, {x: -30, y: 4}]), '#6b4a2e', .2, false);
+  // front leg
+  h += limb(hipW, kF, 30, PANTS, 4) + limb(kF, footF, 28, PANTS, 2) + box(footF.x - 14, footF.y - 14, 42, 16, SHOE);
+  // head
+  const hq = ps => ps.map(p => W({x: p.x, y: p.y}));
+  h += prism(hq([{x: -30, y: -186}, {x: 36, y: -186}, {x: 36, y: -120}, {x: -30, y: -120}]), SKIN);
+  // cap: crown + brim
+  h += prism(hq([{x: -34, y: -204}, {x: 38, y: -204}, {x: 38, y: -180}, {x: -34, y: -180}]), CAP);
+  h += prism(hq([{x: 30, y: -186}, {x: 66, y: -186}, {x: 66, y: -178}, {x: 30, y: -178}]), '#1d8c7c', .9);
+  // face (painted on the front of the head)
+  const faceMode = t > 9.8 && t < 10.35 ? 'surp' : fight || (t >= 14 && t < 14.7) ? 'strain' : t >= 14.7 && t < 19.2 ? 'joy' : 'calm';
+  const blink = faceMode === 'calm' && (t % 3.7) < .12;
+  const F = (x, y) => W({x, y});
+  const rectF = (x, y, w, hh, c) => `<path d="M${pts([F(x, y), F(x + w, y), F(x + w, y + hh), F(x, y + hh)])}Z" fill="${c}"/>`;
+  const eye = '#1b1f26';
+  if (faceMode === 'joy') h += rectF(4, -162, 12, 4, eye) + rectF(22, -162, 12, 4, eye) + rectF(8, -142, 22, 10, '#8a2c2c') + rectF(10, -142, 18, 4, '#fff');
+  else if (faceMode === 'strain') h += rectF(4, -160, 12, 4, eye) + rectF(22, -160, 12, 4, eye) + rectF(2, -170, 14, 4, eye) + rectF(22, -168, 14, 4, eye) + rectF(8, -140, 22, 6, '#fff') + rectF(8, -142, 22, 2, eye);
+  else if (faceMode === 'surp') h += rectF(4, -168, 10, 14, eye) + rectF(22, -168, 10, 14, eye) + rectF(14, -144, 10, 12, '#8a2c2c');
+  else { h += blink ? rectF(4, -160, 12, 3, eye) + rectF(22, -160, 12, 3, eye) : rectF(6, -166, 8, 12, eye) + rectF(24, -166, 8, 12, eye); h += rectF(10, -140, 18, 4, '#8a2c2c'); }
+  if (faceMode === 'strain' || faceMode === 'surp') h += prism([F(-44, -178), F(-36, -178), F(-36, -166), F(-44, -166)], '#8fd8ff', .3, false);
+  // rod + reel
+  h += `<path d="M${f1(buttW.x)} ${f1(buttW.y)} L${f1(pivW.x)} ${f1(pivW.y)} Q${f1(ctlW.x)} ${f1(ctlW.y)} ${f1(tipW.x)} ${f1(tipW.y)}" fill="none" stroke="#2b2f36" stroke-width="7" stroke-linecap="round"/>`;
+  h += `<path d="M${f1(pivW.x)} ${f1(pivW.y)} Q${f1(ctlW.x)} ${f1(ctlW.y)} ${f1(tipW.x)} ${f1(tipW.y)}" fill="none" stroke="#ffd23f" stroke-width="3" stroke-linecap="round" stroke-dasharray="40 30"/>`;
+  const reelW = W({x: P.x - dir.x * 30 + perp.x * 16, y: P.y - dir.y * 30 + perp.y * 16});
+  h += box(reelW.x - 10, reelW.y - 10, 20, 20, '#9aa4ad', .6);
+  const cr = (fight ? t * 900 : t > 14 && t < 14.7 ? t * 600 : 30) * Math.PI / 180;
+  h += `<path d="M${f1(reelW.x)} ${f1(reelW.y)} l${f1(Math.cos(cr) * 14)} ${f1(Math.sin(cr) * 14)}" stroke="#3d4652" stroke-width="4" stroke-linecap="round"/>`;
+  // front arm
+  const eF = joint(sh, pivW, 50, 50, down);
+  h += limb(sh, eF, 28, SHIRT, 6) + limb(eF, pivW, 26, SKIN, 2) + box(pivW.x - 11, pivW.y - 11, 22, 22, SKIN, .8);
+  $('hero').innerHTML = h;
+
+  // line end
+  let end, mode;
+  if (t < 2.82 || t >= 18.2) mode = 'dangle'; else if (t < 3.6) mode = 'cast'; else if (t < 10) mode = 'float';
+  else if (t < 14) mode = 'fight'; else if (t < 14.7) mode = 'jump'; else mode = 'caught';
+  if (mode === 'dangle' || mode === 'caught') {
+    pend.len = mode === 'caught' ? 120 : 70;
+    pend.vx += ((tipW.x - pend.x) * 40 - pend.vx * 3.2) * dt;
+    pend.vy += ((tipW.y + pend.len - pend.y) * 40 - pend.vy * 3.2 + 30) * dt;
+    pend.x += pend.vx * dt; pend.y += pend.vy * dt;
+    const dx = pend.x - tipW.x, dy = pend.y - tipW.y, d = Math.hypot(dx, dy);
+    if (d > pend.len * 1.05) { pend.x = tipW.x + dx / d * pend.len * 1.05; pend.y = tipW.y + dy / d * pend.len * 1.05; }
+    end = {x: pend.x, y: pend.y}; castFrom = null;
+  } else if (mode === 'cast') {
+    if (!castFrom) castFrom = {x: pend.x, y: pend.y};
+    const p = (t - 2.82) / .78;
+    end = {x: castFrom.x + (LAND.x - castFrom.x) * ease.o(p), y: castFrom.y + (LAND.y - castFrom.y) * p - 330 * 4 * p * (1 - p)};
+  } else if (mode === 'float') {
+    let y = LAND.y + Math.sin(t * 2.4) * 3;
+    if (t > 9 && t < 9.9) y += Math.max(0, Math.sin((t - 9) * Math.PI / .3)) * 10;
+    end = {x: LAND.x + Math.sin(t * .7) * 4, y};
+  } else if (mode === 'fight') {
+    const p = (t - 10) / 4;
+    end = {x: LAND.x + (SHORE.x - LAND.x) * ease.io(p) + Math.sin(t * 5) * 34, y: LAND.y + (SHORE.y - LAND.y) * p + 14 + Math.sin(t * 7) * 6};
+    jumpFrom = end;
+  } else {
+    const p = (t - 14) / .7, from = jumpFrom || SHORE, to = {x: tipW.x, y: tipW.y + 120};
+    end = {x: from.x + (to.x - from.x) * p, y: from.y + (to.y - from.y) * p - 240 * 4 * p * (1 - p)};
+  }
+  if (mode !== 'dangle' && mode !== 'caught') { pend.x = end.x; pend.y = end.y; pend.vx = mode === 'jump' ? 60 : 0; pend.vy = 0; }
+  const sag = mode === 'fight' || mode === 'jump' || mode === 'caught' ? 0 : mode === 'float' ? 70 : 12;
+  set('line', {d: `M${f1(tipW.x)} ${f1(tipW.y)} Q${f1((tipW.x + end.x) / 2)} ${f1((tipW.y + end.y) / 2 + sag)} ${f1(end.x)} ${f1(end.y)}`});
+
+  // bobber: a little two-tone cube
+  const bobOn = mode === 'cast' || mode === 'float' || (mode === 'dangle' && (t < 18.2 || t > 19.05));
+  let b = '';
+  if (bobOn) {
+    if (mode === 'float') for (let k = 0; k < 2; k++) { const ph = (t * .8 + k * .5) % 1; b += `<rect x="${f1(end.x - 14 - ph * 34)}" y="${f1(end.y + 2 - ph * 4)}" width="${f1(28 + ph * 68)}" height="${f1(6 + ph * 8)}" fill="none" stroke="#e6f7ff" stroke-width="2.5" opacity="${f1(1 - ph)}"/>`; }
+    b += box(end.x - 9, end.y - 9, 18, 9, '#ff3b3b', .55) + box(end.x - 9, end.y, 18, 8, '#ffffff', .55);
+  }
+  if (mode === 'fight') b += `<rect x="${f1(end.x - 30)}" y="${f1(end.y + 4)}" width="60" height="8" fill="#e6f7ff" opacity=".7"/>`;
+  $('bobber').innerHTML = b;
+
+  // fish: a blocky fish built from flat prisms, rotated as a whole
+  let fishOn = false, fx = 0, fy = 0, fr = 0, fs = 1;
+  if (mode === 'jump') { fishOn = true; fx = end.x; fy = end.y; fr = -40 - (t - 14) / .7 * 410; }
+  else if (mode === 'caught') { fishOn = true; fx = end.x; fy = end.y + 20; fr = -90 + Math.atan2(pend.vx, 200) * 57 + Math.sin(t * 14) * 14; }
+  else if (t >= 18.2 && t < 19.05) {
+    if (!tossFrom) tossFrom = {x: fishPos.x, y: fishPos.y};
+    const p = (t - 18.2) / .85;
+    fishOn = true; fx = tossFrom.x + (BUCKET.x - tossFrom.x) * p; fy = tossFrom.y + (BUCKET.y + 8 - tossFrom.y) * p - 220 * 4 * p * (1 - p); fr = -90 + p * 300; fs = 1 - p * .25;
+  }
+  if (t < 18.2) tossFrom = null;
+  fishPos = {x: fx, y: fy};
+  if (fishOn) {
+    const [c1, c2] = FISH_C[loopN % FISH_C.length];
+    const R = ps => ps.map(([x, y]) => { const r = rot({x: x * fs * .9, y: y * fs * .9}, fr); return {x: fx + r.x, y: fy + r.y}; });
+    let f = prism(R([[-58, -20], [-36, 0], [-58, 20], [-48, 0]]), shade(c1, .85), .6);
+    f += prism(R([[-38, -14], [-14, -22], [26, -22], [48, -8], [48, 10], [26, 22], [-14, 22], [-38, 14]]), c1, .8);
+    f += prism(R([[-10, 8], [40, 8], [40, 14], [24, 20], [-10, 20]]), c2, .1, false);
+    f += prism(R([[26, -10], [34, -10], [34, -2], [26, -2]]), '#1b1f26', .1, false);
+    f += prism(R([[-6, -22], [4, -34], [18, -22]]), shade(c1, .8), .5);
+    $('fish').innerHTML = f;
+  } else $('fish').innerHTML = '';
+  if (mode === 'fight' && Math.random() < dt * 8) burst(end.x, end.y, .45);
+
+  // chat bubble above the head and the "+1" banner
+  let ui = '';
+  const bText = t > 9.8 && t < 10.6 ? '!!' : t > 15 && t < 17.8 ? 'ได้ปลาแล้ว!' : '';
+  if (bText) {
+    const at = W({x: 4, y: -250}), w = bText.length * 22 + 44;
+    ui += `<g transform="translate(${f1(at.x)} ${f1(at.y)})"><rect x="${-w / 2}" y="-34" width="${w}" height="56" rx="12" fill="#ffffff" stroke="#0d1620" stroke-opacity=".25" stroke-width="2"/><path d="M-10 21 L0 34 L10 21Z" fill="#fff"/><text y="6" text-anchor="middle" font-family="Mitr" font-weight="600" font-size="30" fill="#16202b">${bText}</text></g>`;
+  }
+  if (t > 10.2 && t < 14) {   // reel tension meter, game style
+    const at = {x: 660, y: 760}, k = .55 + Math.sin(t * 6) * .25 + (t - 10) / 4 * .2;
+    ui += `<g transform="translate(${f1(at.x)} ${f1(at.y)})"><rect x="-14" y="-110" width="28" height="160" rx="8" fill="#0d1620b8"/><rect x="-8" y="${f1(44 - 148 * k)}" width="16" height="${f1(148 * k)}" rx="4" fill="${k > .85 ? '#ff4d4d' : '#22d36b'}"/><text y="78" text-anchor="middle" font-family="Mitr" font-weight="600" font-size="20" fill="#fff" stroke="#0d1620" stroke-width="4" paint-order="stroke">ดึง!</text></g>`;
+  }
+  $('ui').innerHTML = ui;
+  $('pop').classList.toggle('show', t > 19.05 && t < 21.2);
+}
+
+/* =================== cube splashes =================== */
+function burst(x, y, size = 1, layer = 'farfx') {
+  for (let i = 0; i < Math.round(9 * size) + 3; i++) cubes.push({x, y, vx: (Math.random() - .5) * 280 * size, vy: -170 - Math.random() * 280 * size, s: 6 + Math.random() * 8 * size, life: .9, layer});
+}
+function stepCubes(dt) {
+  const out = {farfx: '', nearfx: ''};
+  cubes = cubes.filter(c => (c.life -= dt) > 0);
+  for (const c of cubes) { c.vy += 700 * dt; c.x += c.vx * dt; c.y += c.vy * dt; out[c.layer] += box(c.x - c.s / 2, c.y - c.s / 2, c.s, c.s, '#dff4ff', c.s / 24); }
+  $('farfx').innerHTML = out.farfx; $('nearfx').innerHTML = out.nearfx;
+}
+
+/* =================== audio (opt-in Web Audio) =================== */
+let ac = null, out, noise, soundOn = false;
+function initAudio() {
+  ac = new (window.AudioContext || window.webkitAudioContext)();
+  out = ac.createGain(); out.gain.value = .8; out.connect(ac.destination);
+  noise = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate);
+  const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(), lfo = ac.createOscillator(), lg = ac.createGain();
+  src.buffer = noise; src.loop = true; f.type = 'lowpass'; f.frequency.value = 520;
+  g.gain.value = .1; lfo.frequency.value = .15; lg.gain.value = .07; lfo.connect(lg); lg.connect(g.gain);
+  src.connect(f); f.connect(g); g.connect(out); src.start(); lfo.start();
+}
+function env(t, a, peak, dur) { const g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + dur); g.connect(out); return g; }
+function hiss(dur, f, f2, peak, type = 'bandpass', q = 1, delay = 0) {
+  const t = ac.currentTime + delay, s = ac.createBufferSource(), fl = ac.createBiquadFilter();
+  s.buffer = noise; fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); fl.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  s.connect(fl); fl.connect(env(t, .01, peak, dur)); s.start(t, Math.random()); s.stop(t + dur + .1);
+}
+function tone(f, dur, peak, type = 'sine', f2, delay = 0) {
+  const t = ac.currentTime + delay, o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t);
+  if (f2) o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(env(t, .005, peak, dur)); o.start(t); o.stop(t + dur + .1);
+}
+const SOUNDS = {
+  whoosh: () => hiss(.35, 400, 3500, .35, 'bandpass', 1.5),
+  plop: () => { tone(520, .12, .3, 'sine', 140); hiss(.25, 1800, 600, .15); },
+  nibble: () => tone(900, .06, .15, 'sine', 400),
+  bite: () => { hiss(.5, 2400, 300, .4, 'bandpass', .8); tone(660, .1, .15, 'square', null); tone(880, .14, .15, 'square', null, .1); },
+  splash: () => hiss(.6, 3000, 400, .45, 'bandpass', .7),
+  joy: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, .16, .12, 'triangle', null, i * .09)),
+  click: () => hiss(.02, 3500, 3000, .08, 'highpass', 1),
+  reward: () => { tone(988, .08, .15, 'square'); tone(1319, .25, .15, 'square', null, .08); },
+  boing: () => tone(300, .18, .12, 'sine', 700)
+};
+const play = n => { if (soundOn && ac) SOUNDS[n](); };
+const EVENTS = [[2.7, 'whoosh'], [3.6, 'plop'], [9.15, 'nibble'], [9.45, 'nibble'], [10, 'bite'], [14, 'splash'], [14.8, 'joy'], [15.1, 'boing'], [15.8, 'boing'], [19.05, 'reward']];
+function onCross(a, b) {
+  for (const [at, n] of EVENTS) if (a < at && b >= at) play(n);
+  const hit = at => a < at && b >= at;
+  if (hit(3.6)) burst(LAND.x, LAND.y + 4, .7);
+  if (hit(10)) burst(LAND.x, LAND.y + 4, 1.1);
+  if (hit(14)) burst(jumpFrom ? jumpFrom.x : SHORE.x, SHORE.y, 1.4, 'nearfx');
+  if (hit(19.05)) { burst(BUCKET.x, BUCKET.y - 4, .6, 'nearfx'); count++; $('count').textContent = count; }
+  if (hit(21.9)) loopN++;
+  if (b > 10.4 && b < 14 && Math.floor(b * 16) !== Math.floor(a * 16)) play('click');
+}
+
+/* =================== loop =================== */
+function scenery(dt) {
+  for (const c of clouds) { c.x -= c.v * dt; if (c.x < -c.w - 30) c.x = 740; set(c.g, {transform: `translate(${f1(c.x)} ${c.y})`}); }
+  for (const g of glints) { g.x -= g.v * dt; if (g.x < -g.w) g.x = 720 + Math.random() * 40; set(g.el, {x: f1(g.x), y: f1(g.y), width: f1(g.w), height: f1(g.h)}); }
+}
+function advance(dt) {
+  clock += dt;
+  const nt = T + dt;
+  if (nt >= LOOP) { onCross(T, LOOP); T = nt - LOOP; onCross(-1, T); } else { onCross(T, nt); T = nt; }
+  update(T, dt); stepCubes(dt); scenery(dt);
+}
+
+const stage = $('stage');
+const RENDER = new URLSearchParams(location.search).has('render');
+pend.x = FEET.x + 200; pend.y = FEET.y - 300;
+advance(.016);
+if (RENDER) {
+  document.body.classList.add('render');
+  window.renderFrame = dt => advance(dt);
+} else {
+  let last = performance.now();
+  const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; if (playing) advance(dt); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+
+/* =================== controls & layout =================== */
+$('playBtn').addEventListener('click', () => {
+  playing = !playing;
+  $('playBtn').textContent = playing ? '❚❚ หยุด' : '▶ เล่น';
+  if (ac) playing && soundOn ? ac.resume() : ac.suspend();
+});
+$('soundBtn').addEventListener('click', () => {
+  if (!ac) initAudio();
+  soundOn = !soundOn;
+  soundOn && playing ? ac.resume() : ac.suspend();
+  $('soundBtn').textContent = soundOn ? '🔊 ปิดเสียง' : '🔈 เปิดเสียง';
+});
+const view = $('view');
+function fit() {
+  if (RENDER) return;
+  const s = Math.max(.2, Math.min((innerHeight - 90) / 1280, (innerWidth - 24) / 720));
+  stage.style.transform = `scale(${s})`;
+  view.style.width = 720 * s + 'px'; view.style.height = 1280 * s + 'px';
+}
+const ro = new ResizeObserver(fit); ro.observe(document.body);
+fit();
+}
+</script>
+</body>
+</html>
