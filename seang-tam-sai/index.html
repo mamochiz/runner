@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เสียงตามสาย — แอนิเมติกจากสตอรี่บอร์ด</title>
+<meta name="claude:search" content="แอนิเมติกหนังสั้นสยองขวัญไทย เสียงตามสาย สร้างจากสตอรี่บอร์ด 10 ฉาก 44 ช็อต วาดด้วย Canvas สไตล์ภาพเงา โทนกลางวันเหลืองซีดและกลางคืนน้ำเงินดำ พร้อมเสียงพากย์ภาษาไทยทุกตัวละคร เสียงประกอบ และคำบรรยาย ผู้ชมกดเล่น หยุด ข้ามช็อตหรือเลือกฉาก และสลับระหว่างฉบับย่อกับความยาวตามสตอรี่บอร์ดได้ เป็นแอนิเมติกหรือ storyboard animatic สำหรับหนังสั้น">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv" width="1280" height="720"></canvas>
+    <div id="hud">
+      <div id="shotTag"></div>
+      <div id="desc"></div>
+      <div id="subs"></div>
+    </div>
+    <div id="intro">
+      <div class="introInner">
+        <div class="kicker">หนังสั้นสยองขวัญ · แอนิเมติกจากสตอรี่บอร์ด</div>
+        <h1>เสียงตามสาย</h1>
+        <p class="log">ช่างเสียงรับงานซ่อมหอกระจายข่าวในหมู่บ้านที่ไม่มีใครยอมขานรับเมื่อถูกเรียกชื่อ</p>
+        <p class="rule">10 ฉาก · 44 ช็อต · พากย์เสียงภาษาไทยครบทุกบท<br>แนะนำให้ใส่หูฟัง</p>
+        <div class="modes">
+          <label><input type="radio" name="mode" value="short" checked> ฉบับย่อ (~6 นาที)</label>
+          <label><input type="radio" name="mode" value="full"> ตามเวลาสตอรี่บอร์ด (18 นาที)</label>
+        </div>
+        <button id="startBtn">▶ เริ่มชม</button>
+        <div id="loadMsg"></div>
+      </div>
+    </div>
+  </div>
+  <div id="bar">
+    <div id="timeline"></div>
+    <div id="controls">
+      <button id="prevBtn" title="ช็อตก่อนหน้า">⏮</button>
+      <button id="playBtn" title="เล่น/หยุด (Space)">⏸</button>
+      <button id="nextBtn" title="ช็อตถัดไป">⏭</button>
+      <span id="clock">0:00</span>
+      <div id="scenes"></div>
+      <label class="tog"><input type="checkbox" id="subTog" checked> คำบรรยาย</label>
+      <label class="tog"><input type="checkbox" id="descTog"> คำอธิบายภาพ</label>
+      <select id="modeSel">
+        <option value="short">ฉบับย่อ</option>
+        <option value="full">ตามสตอรี่บอร์ด</option>
+      </select>
+    </div>
+  </div>
+</div>
+<script src="draw.js"></script>
+<script src="shots.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
