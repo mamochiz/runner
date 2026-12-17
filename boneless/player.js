@@ -17,8 +17,8 @@ let idx = 0, shotStart = 0, evPtr = 0, playing = false, started = false, ended =
 const node = (type, props = {}) => { const n = AC['create' + type](); for (const k in props) { if (n[k] instanceof AudioParam) n[k].value = props[k]; else n[k] = props[k]; } return n; };
 const chain = (...n) => { for (let i = 0; i < n.length - 1; i++) n[i].connect(n[i + 1]); return n; };
 function ir(sec, decay) { const r = AC.sampleRate, len = Math.floor(sec * r), b = AC.createBuffer(2, len, r); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay); } return b; }
-function buildAudio() {
-  AC = new (window.AudioContext || window.webkitAudioContext)();
+function buildAudio(ctx) {
+  AC = ctx || new (window.AudioContext || window.webkitAudioContext)();
   master = node('Gain', { gain: .85 }); chain(master, node('DynamicsCompressor', { threshold: -14, ratio: 3, attack: .005, release: .3 }), AC.destination);
   bed = node('Gain'); bed.connect(master);
   const room = node('Convolver', { buffer: ir(1.8, 3.5) }), roomRet = node('Gain', { gain: .45 }); chain(room, roomRet, master);
@@ -178,6 +178,11 @@ function frame() {
   requestAnimationFrame(frame); if (window.__freeze) return;
   if (started) { step(); tickSubs(); }
   const s = SHOTS[idx], d = s.d || 8, t = started ? Math.max(0, AC.currentTime - shotStart) : 3.5, p = clamp(t / d);
+  drawShot(idx, t);
+  if (started) { const sg = $('timeline').children[idx]; if (sg) sg.firstChild.style.width = p * 100 + '%'; $('clock').textContent = `${fmt(s.start + t)} / ${fmt(total)}`; }
+}
+function drawShot(idx, t) {
+  const s = SHOTS[idx], d = s.d || 8, p = clamp(t / d);
   const c = pen.reset(); LIGHTS = []; c.rect(0, 0, W, H, '#000');
   c.push(); try { s.draw(c, t, p, s.m || {}, d); } catch (err) { console.error(err); } while (c.st.length) c.pop();
   // vignette + cuts between parts dip to black
@@ -186,8 +191,9 @@ function frame() {
   if (nx && nx.pt !== s.pt && d - t < .6) fadeBlack(c, 1 - (d - t) / .6);
   if (idx > 0 && SHOTS[idx - 1].pt !== s.pt && t < .6) fadeBlack(c, 1 - t / .6);
   frameG.innerHTML = c.svg();
-  if (started) { const sg = $('timeline').children[idx]; if (sg) sg.firstChild.style.width = p * 100 + '%'; $('clock').textContent = `${fmt(s.start + t)} / ${fmt(total)}`; }
 }
 layout(); buildUI(); updateUI(); requestAnimationFrame(frame);
-window.__dbg = { goTo: (i, o) => goTo(i, o), layout, get started() { return started; }, SHOTS, PARTS, est, render(i, t) { idx = i; const s = SHOTS[i]; const c = pen.reset(); LIGHTS = []; c.rect(0, 0, W, H, '#000'); c.push(); s.draw(c, t, clamp(t / s.d), s.m, s.d); while (c.st.length) c.pop(); c.rect(0, 0, W, H, c.rad(640, 360, 820, [[.55, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.6)']])); frameG.innerHTML = c.svg(); } };
+// hooks for rendering the film to video offline (same drawing, same audio graph on an OfflineAudioContext)
+const exportApi = { buildAudio, loadAll, drawShot, get AC() { return AC; }, get buffers() { return buffers; }, get chains() { return chains; }, get bed() { return bed; }, get voiceBus() { return voiceBus; }, get total() { return total; }, AMB_SRC };
+window.__dbg = { exp: exportApi, goTo: (i, o) => goTo(i, o), layout, get started() { return started; }, SHOTS, PARTS, est, render(i, t) { idx = i; const s = SHOTS[i]; const c = pen.reset(); LIGHTS = []; c.rect(0, 0, W, H, '#000'); c.push(); s.draw(c, t, clamp(t / s.d), s.m, s.d); while (c.st.length) c.pop(); c.rect(0, 0, W, H, c.rad(640, 360, 820, [[.55, 'rgba(0,0,0,0)'], [1, 'rgba(0,0,0,.6)']])); frameG.innerHTML = c.svg(); } };
 }
