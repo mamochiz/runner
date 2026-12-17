@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>มนุษย์ที่ไม่มีกระดูก — แอนิเมชัน</title>
+<meta name="claude:search" content="แอนิเมชันสยองขวัญ 2D มนุษย์ที่ไม่มีกระดูก เจ้าหน้าที่ตรวจท่อลมกะดึกในตึกแถวร้างก่อนรื้อถอน เจอสิ่งมีชีวิตไร้กระดูกที่พับตัวได้ทุกทิศและลอดใต้ประตู 4 ช่วง 31 ช็อต ยาว 9 นาทีตามบท ภาพโทนมืด แสงไฟฉายตัดความมืด เสียงประกอบ คำบรรยาย ยังไม่มีเสียงพากย์">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600&family=Chakra+Petch:wght@400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <svg id="cv" viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg"><defs id="sdefs"></defs><g id="frame" clip-path="url(#stageclip)"></g></svg>
+    <div id="grain"></div>
+    <div id="hud">
+      <div id="shotTag"></div>
+      <div id="desc"></div>
+      <div id="subs"></div>
+    </div>
+    <div id="intro">
+      <div class="introInner">
+        <div class="kicker">เรื่องเล่าสยองขวัญ · ตึกแถวร้างก่อนรื้อถอน</div>
+        <h1>มนุษย์ที่ไม่มีกระดูก</h1>
+        <p class="log">คืนสุดท้ายก่อนรถแบคโฮเข้าทุบ กานต์ลงไปตรวจท่อลมในตึกแถวที่ถูกทิ้งร้างมาเกือบสิบปี และได้ยินเสียงที่ไม่ควรมี</p>
+        <p class="rule">4 ช่วง · 31 ช็อต · 9 นาทีตามบท · มีเสียงประกอบและคำบรรยาย (ยังไม่มีเสียงพากย์)<br>แนะนำให้ใส่หูฟังและปิดไฟ</p>
+        <button id="startBtn">▶ เริ่มชม</button>
+        <div id="loadMsg"></div>
+      </div>
+    </div>
+  </div>
+  <div id="bar">
+    <div id="timeline"></div>
+    <div id="controls">
+      <button id="prevBtn" title="ช็อตก่อนหน้า (←)">⏮</button>
+      <button id="playBtn" title="เล่น/หยุด (Space)">▶</button>
+      <button id="nextBtn" title="ช็อตถัดไป (→)">⏭</button>
+      <span id="clock">0:00</span>
+      <div id="scenes"></div>
+      <label class="tog"><input type="checkbox" id="subTog" checked> คำบรรยาย</label>
+      <label class="tog"><input type="checkbox" id="descTog"> คำอธิบายภาพ</label>
+    </div>
+  </div>
+</div>
+<script src="svg.js"></script>
+<script src="draw.js"></script>
+<script src="shots.js"></script>
+<script src="player.js"></script>
+</body>
+</html>
