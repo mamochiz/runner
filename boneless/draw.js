@@ -90,9 +90,13 @@ function flick(t, bad = .5) {
 }
 
 // ---------- environment pieces ----------
-function stains(c, x, y, w, h, seed, n = 18, col = 'rgba(0,0,0,.16)') {
-  for (let i = 0; i < n; i++) { const r1 = rnd(seed + i), r2 = rnd(seed + i * 3.1), r3 = rnd(seed + i * 7.7); ell(c, x + r1 * w, y + r2 * h, 20 + r3 * 70, 8 + r3 * 40, col); }
-  for (let i = 0; i < n / 2; i++) { const r1 = rnd(seed + 50 + i), r2 = rnd(seed + 90 + i); c.rect(x + r1 * w, y + r2 * h * .4, 3 + r2 * 4, 60 + r1 * h * .5, 'rgba(0,0,0,.12)'); }
+// damp patches and water streaks: wide, faint and running downward (no round spots)
+function stains(c, x, y, w, h, seed, n = 18, col = 'rgba(0,0,0,.07)') {
+  for (let i = 0; i < n; i++) {
+    const r1 = rnd(seed + i), r2 = rnd(seed + i * 3.1), r3 = rnd(seed + i * 7.7), px = x + r1 * w, py = y + r2 * h * .8, pw = 60 + r3 * 160;
+    c.path(`M${f2(px - pw / 2)} ${f2(py)} Q${f2(px)} ${f2(py - 10 - r3 * 14)} ${f2(px + pw / 2)} ${f2(py)} L${f2(px + pw * .3)} ${f2(py + 30 + r2 * 90)} Q${f2(px)} ${f2(py + 50 + r1 * 120)} ${f2(px - pw * .35)} ${f2(py + 24 + r3 * 70)} Z`, col);
+  }
+  for (let i = 0; i < n; i++) { const r1 = rnd(seed + 50 + i), r2 = rnd(seed + 90 + i); c.rect(x + r1 * w, y + r2 * h * .5, 2 + r2 * 3, 50 + r1 * h * .45, 'rgba(0,0,0,.09)', 1.5); }
 }
 function rain(c, t, x0, y0, w, h, n = 140, col = 'rgba(190,200,210,.35)', slant = .18) {
   for (let i = 0; i < n; i++) {
@@ -117,7 +121,7 @@ function door(c, x, y, w, h, o = {}) { // closed wooden door, gap under it at y
   c.rect(x, y - h, w, h - (o.gap ?? 4), P.wood);
   c.rect(x + 14, y - h + 16, w - 28, h * .38, 'rgba(0,0,0,.14)'); c.rect(x + 14, y - h * .52, w - 28, h * .42, 'rgba(0,0,0,.14)');
   ell(c, x + w - 22, y - h * .48, 7, 7, '#8a8170');
-  if (o.bolt !== false) { c.rect(x + w - 40, y - h * .62, 30, 8, '#77705f'); c.rect(x + w - 14, y - h * .64, 14, 12, '#5f594b'); }
+  if (o.bolt !== false) { c.rect(x + w - 40 - (1 - (o.boltX ?? 1)) * 22, y - h * .62, 30, 8, '#77705f'); c.rect(x + w - 14, y - h * .64, 14, 12, '#5f594b'); }
 }
 function box(c, x, y, w, h, seed = 0) {
   c.rect(x, y - h, w, h, rnd(seed) > .5 ? P.card : P.card2);
@@ -259,10 +263,12 @@ function thing(c, pose, o = {}) {
     for (const sx of [-1, 1]) { ell(c, sx * r * .32, -r * .12, r * .24, r * .2, '#77705f'); ell(c, sx * r * .32, -r * .12, r * .2, r * .17 * eg, P.eye); ell(c, sx * r * .32 + (o.lookX || 0) * r * .06, -r * .12, r * .05, r * .05, '#0a0807'); }
     c.line(-r * .05, r * .12, -r * .02, r * .2, 'rgba(90,84,72,.5)', 2); c.line(r * .06, r * .12, r * .04, r * .2, 'rgba(90,84,72,.5)', 2);
     const g = pose.gape || 0;
-    if (g > .02) { // lips split sideways into a long almond, wider than any jaw could open
+    if (g > .02) { // lips split sideways into a long almond, wider than any jaw could open (kept on the face)
+      c.push(); c.clipEll(0, 0, r * .8, r * 1.02);
       const w = r * (.22 + g * .66), h = r * (.04 + g * .42), y = r * .52;
       c.path(`M${f2(-w)} ${f2(y)} Q0 ${f2(y + h * 1.4)} ${f2(w)} ${f2(y)} Q0 ${f2(y - h * .5)} ${f2(-w)} ${f2(y)}Z`, P.mouth);
       c.path(`M${f2(-w * .7)} ${f2(y + h * .25)} Q0 ${f2(y + h * 1.05)} ${f2(w * .7)} ${f2(y + h * .25)} Q0 ${f2(y + h * .6)} ${f2(-w * .7)} ${f2(y + h * .25)}Z`, '#3d1d1a');
+      c.pop();
     }
     else c.line(-r * .2, r * .52, r * .2, r * .52, '#5c5548', 2);
   }

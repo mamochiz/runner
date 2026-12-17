@@ -37,13 +37,13 @@ function landing(c, t) { // stairwell, 2nd floor: back wall, ceiling, landing at
   railing(c, -80, 560, -600, 820, 90, '#2e3133'); railing(c, 980, 560, 1508, 296, 90, '#2e3133');
 }
 function storeroom(c) { // top-floor store room, front elevation, floor at y=620, door at x=260..460
-  c.rect(-400, -300, 2100, 1200, P.plaster); stains(c, -300, 0, 1900, 600, 71, 26, 'rgba(0,0,0,.12)');
+  c.rect(-400, -300, 2100, 1200, P.plaster); stains(c, -300, 0, 1900, 600, 71, 26, 'rgba(0,0,0,.06)');
   c.rect(-400, 620, 2100, 400, P.tile);
   for (let x = -400; x < 1700; x += 70) c.line(x, 620, x + (x - 640) * .5, 1000, 'rgba(0,0,0,.18)', 2);
   for (let y = 640; y < 1000; y += 26 + (y - 620) * .3) c.line(-400, y, 1700, y, 'rgba(0,0,0,.14)', 2);
   c.rect(-400, 612, 2100, 10, '#4b4a42');
 }
-function storeBoxes(c) { box(c, 800, 620, 150, 120, 1); box(c, 940, 620, 130, 150, 2); box(c, 820, 500, 120, 90, 3); box(c, 1060, 620, 160, 100, 4); box(c, 950, 470, 110, 70, 5); }
+function storeBoxes(c) { box(c, 680, 620, 150, 125, 1); box(c, 695, 495, 115, 85, 3); box(c, 1060, 620, 150, 150, 2); box(c, 1075, 470, 110, 70, 5); box(c, 1200, 620, 130, 100, 4); }
 
 // ---------- shots ----------
 const SHOTS = [
@@ -57,12 +57,12 @@ const SHOTS = [
     c.alpha = a * .7; c.text('เรื่องเล่าจากตึกแถวร้าง คืนสุดท้ายก่อนรื้อถอน', 640, 410, 20, '#8a8f96'); c.pop();
   } },
 { pt: 1, cam: 'Extreme close-up ระดับพื้น: รองเท้าบูทเดินผ่านแสงหลอดไฟดวงเดียว ส้นเท้ากระทบพื้นเปียก', amb: { rain_int: .5, drip: .6, drone: .35 }, grow: 1,
-  seq: [{ w: .5 }, { a: 'step_boot', g: .9 }, { w: .5 }, { s: 'ปกติเวลาคนเดิน... เราจะได้ยินเสียงส้นเท้ากระทบพื้น ได้ยินเสียงเสื้อผ้าเสียดสี' }, { a: 'step_boot', g: .8 }, { s: 'หรือถ้าล้มแรงๆ ก็จะได้ยินเสียงกระดูกกับข้อต่อที่รับน้ำหนักไม่ไหว' }],
+  seq: [{ a: 'step_boot', g: .9, at: .5 }, { a: 'step_boot', g: .85, at: 4.22 }, { a: 'step_boot', g: .85, at: 7.94 }, { w: 1 }, { s: 'ปกติเวลาคนเดิน... เราจะได้ยินเสียงส้นเท้ากระทบพื้น ได้ยินเสียงเสื้อผ้าเสียดสี' }, { s: 'หรือถ้าล้มแรงๆ ก็จะได้ยินเสียงกระดูกกับข้อต่อที่รับน้ำหนักไม่ไหว' }],
   draw(c, t, p, M, d) {
     c.push(); cam(c, 640, 470, 1);
     c.rect(-200, -200, 1700, 800, P.conc2); stains(c, -200, 100, 1700, 450, 5, 20);
     c.rect(-200, 560, 1700, 400, P.conc3); ell(c, 700, 600, 260, 16, 'rgba(140,150,155,.3)');
-    const x = lerp(-150, 1180, p), walk = t * Math.PI / .8;
+    const x = lerp(-150, 1180, seg(t, 0, 11.4)), walk = (t - .5) * Math.PI / .93; // heel strikes land on the footstep clip (every 0.93 s)
     const k = kan(c, { x, y: 590, s: 2.9, dir: 1, walk, amp: .85, armA: 1.2, torch: false });
     // reflection of the boots in the puddle
     c.push(); c.alpha = .18; c.move(0, 1180); c.zoom(1, -1); kan(c, { x, y: 590, s: 2.9, dir: 1, walk, amp: .85, armA: 1.2, torch: false }); c.pop();
@@ -92,26 +92,37 @@ const SHOTS = [
   seq: [{ a: 'wring', g: .9 }, { w: 1.2 }, { s: 'ไม่มีกะโหลกศีรษะที่แข็งพอจะกันแรงกระแทก ไม่มีซี่โครงที่กั้นช่องอก' }, { s: 'ไม่มีข้อเข่าที่จะงอได้แค่ทางเดียว มันพับได้ทุกทิศ...' }, { m: 'gone' }, { s: 'เหมือนผ้าขี้ริ้วชุ่มน้ำที่ถูกมือมองไม่เห็นบิดค้างไว้ แล้วค่อยๆ คลี่ออกในความมืด' }, { m: 'open' }, { w: 2.5, grow: 1 }],
   draw(c, t, p, M, d) {
     c.rect(0, 0, W, H, '#1a1b1c');
-    const gone = M.gone ?? 99, open = ease(seg(t, gone + 3, (M.open ?? 99) + 2));
-    const twist = Math.min(t, gone) * 1.6 - Math.max(0, t - gone - 3) * .9;
-    const thick = lerp(60, 150, open), y0 = 370;
-    // cloth rope with spiral bands
-    c.push(); c.move(640, y0);
-    c.rect(-560, -thick / 2, 1120, thick, '#2b2f36', thick / 2 * (1 - open));
-    const n = 26; for (let i = 0; i < n; i++) { const x = -560 + ((i * 44 + twist * 60) % 1144 + 1144) % 1144; c.push(); c.alpha = .55 * (1 - open * .8); c.poly([[x, -thick / 2], [x + 22, -thick / 2], [x + 22 - thick * .55 * (1 - open), thick / 2], [x - thick * .55 * (1 - open), thick / 2]], '#1c1f24'); c.pop(); }
-    if (open > 0) for (let i = 0; i < 6; i++) c.line(-560, -thick / 2 + i * thick / 6 + 6, 560, -thick / 2 + i * thick / 6 + 6 + Math.sin(i + t) * 4, 'rgba(0,0,0,.25)', 3);
-    c.pop();
-    // fists
-    const hk = 1 - seg(t, gone, gone + 2.2);
-    if (hk > 0) for (const sx of [-1, 1]) {
-      c.push(); c.alpha = hk; c.move(640 + sx * 330, y0); c.turn(sx * Math.sin(t * 1.6) * .14);
-      ell(c, 0, 0, 86, 74, P.skin); for (let i = 0; i < 4; i++) c.line(-50 + i * 32, -40, -50 + i * 32, 40, P.skinD, 3); ell(c, sx * -40, -46, 40, 22, P.skinD);
-      ell(c, sx * 20, -50, 18, 6, 'rgba(255,255,255,.3)'); c.pop();
+    const gone = M.gone ?? 99, open = ease(seg(t, gone + 2.5, (M.open ?? 99) + 2)), y0 = 360;
+    const twist = Math.min(t, gone + 1) * 1.7 - Math.max(0, t - gone - 2.5) * .5; // hands twist, then the cloth slowly unwinds
+    const th = lerp(96, 230, open), tw = 1 - open, x0 = 120, x1 = 1160;
+    // cloth body: a twisted rope that relaxes into a hanging, wavy rag
+    const top = [], bot = [];
+    for (let i = 0; i <= 20; i++) { const u = i / 20, x = lerp(x0, x1, u), sag = Math.sin(u * Math.PI) * 50 * open, wv = Math.sin(u * 9 + t * .7) * 10 * open;
+      top.push([x, y0 - th / 2 * (1 - .25 * Math.sin(u * Math.PI) * tw) + sag + wv]); bot.push([x, y0 + th / 2 + sag * 1.4 + wv * 1.6 + Math.sin(u * 13 + 1) * 8 * open]); }
+    c.curve([...top, ...bot.reverse()], 'none', 0, '#2c3038', true);
+    // spiral bands of the twist, fading as it unwinds
+    c.push(); c.clipRect(x0, y0 - th, x1 - x0, th * 2 + 80);
+    for (let i = 0; i < 30; i++) {
+      const x = x0 + ((i * 40 + twist * 70) % 1200 + 1200) % 1200 - 40, sl = th * .9 * tw;
+      c.push(); c.alpha = .6 * tw + .12; c.poly([[x, y0 - th / 2], [x + 16, y0 - th / 2], [x + 16 - sl, y0 + th / 2], [x - sl, y0 + th / 2]], '#1b1e24'); c.pop();
+      if (tw > .2) { c.push(); c.alpha = .25 * tw; c.line(x + 18, y0 - th / 2 + 6, x + 18 - sl * .6, y0 + th * .2, '#5a6170', 3); c.pop(); }
     }
-    // water drops
-    const dk = 1 - open;
-    for (let i = 0; i < 9; i++) { const ph = (t * .9 + rnd(i)) % 1, x = 640 + (rnd(i * 3) - .5) * 600; c.push(); c.alpha = dk * (1 - ph); drop(c, x, y0 + 40 + ph * 320, 1.6, '#9fb2bd'); c.pop(); }
-    pool(c, 380, 300, 620, { k: .95, ry: 340, col: '#d9d1bd' });
+    c.pop();
+    if (open > .05) for (let i = 0; i < 5; i++) c.curve(Array.from({ length: 9 }, (_, j) => [lerp(x0 + 20, x1 - 20, j / 8), y0 - th * .3 + i * th * .16 + Math.sin(j * 1.3 + i + t * .7) * 12 * open + Math.sin(j / 8 * Math.PI) * 50 * open]), 'rgba(0,0,0,.25)', 3);
+    // two fists gripping the rope and turning in opposite directions
+    const hk = 1 - seg(t, gone, gone + 2);
+    if (hk > 0) for (const sx of [-1, 1]) {
+      c.push(); c.alpha = hk; c.move(640 + sx * 330, y0); c.turn(sx * Math.sin(t * 1.7) * .22);
+      c.push(); c.turn(-sx * .35); c.rect(-52, 30, 104, 520, P.skinD, 44); c.rect(-58, 250, 116, 300, '#2a3140', 20); c.pop(); // forearm and sleeve running out of frame
+      ell(c, 0, 8, 100, 84, P.skin);
+      for (let f = 0; f < 4; f++) { ell(c, -54 + f * 36, -42, 22, 30, P.skin); c.line(-54 + f * 36 + 18, -60, -54 + f * 36 + 18, 20, P.skinD, 3); ell(c, -54 + f * 36, -60, 12, 7, 'rgba(255,255,255,.18)'); }
+      c.path(`M${-sx * 70} 30 Q${-sx * 20} -10 ${sx * 30} 40 Q${-sx * 20} 60 ${-sx * 80} 60 Z`, P.skinD); // thumb over the knuckles
+      c.pop();
+    }
+    // water wrung out, dripping and running
+    for (let i = 0; i < 14; i++) { const ph = (t * (.8 + rnd(i) * .5) + rnd(i * 5)) % 1, x = 640 + (rnd(i * 3) - .5) * 760; c.push(); c.alpha = (hk * .9 + .1) * (1 - ph) * (1 - open * .7); drop(c, x, y0 + th / 2 + ph * 300, 1.7, '#a7b9c4'); c.pop(); }
+    if (hk > 0) { c.push(); c.alpha = hk * .5; c.line(640 + Math.sin(t * 3) * 4, y0 + 50, 640, 720, 'rgba(170,190,200,.5)', 3); c.pop(); }
+    pool(c, 640, 330, 700, { k: .95, ry: 380, col: '#d9d1bd' });
     darkness(c, .9);
   } },
 { pt: 1, cam: 'Wide: ตึกแถวสามชั้นกลางสายฝน ใต้แสงไฟถนนสีเหลืองหม่น ป้ายรื้อถอน รถแบคโฮจอดรอ', amb: { rain_ext: .95, drone: .3 }, grow: 1,
@@ -158,7 +169,7 @@ const SHOTS = [
 
 // ===== PART 2 · 01:30–04:00 =====
 { pt: 2, cam: 'ความมืดสนิท เสียงคลิกไฟฉาย ลำแสงกวาด กานต์เดินลงบันไดสู่ชั้นใต้ดิน', amb: { rain_int: .45, drip: .7, drone: .45 }, grow: 1,
-  seq: [{ w: 1.4 }, { m: 'on' }, { a: 'click', g: .9 }, { w: 1.2 }, { a: 'step_boot', g: .55, fx: 'room' }, { s: 'ชั้นใต้ดินของตึกนี้มีช่องระบายอากาศกว้างแค่ยี่สิบห้าเซนติเมตร' }, { a: 'step_boot', g: .8, fx: 'room' }, { s: 'เอาไว้ให้ลมผ่าน ไม่ใช่ให้คนมุด' }],
+  seq: [{ w: 1.4 }, { m: 'on' }, { a: 'click', g: .9 }, { a: 'step_boot', g: .6, fx: 'room', at: 2.6 }, { a: 'step_boot', g: .7, fx: 'room', at: 6.32 }, { a: 'step_boot', g: .7, fx: 'room', at: 10.04 }, { a: 'step_boot', g: .6, fx: 'room', at: 13.76 }, { w: 1.2 }, { s: 'ชั้นใต้ดินของตึกนี้มีช่องระบายอากาศกว้างแค่ยี่สิบห้าเซนติเมตร' }, { s: 'เอาไว้ให้ลมผ่าน ไม่ใช่ให้คนมุด' }],
   draw(c, t, p, M, d) {
     const on = t > (M.on ?? 1.4);
     c.push(); cam(c, lerp(520, 760, p), 440, 1.05);
@@ -166,8 +177,8 @@ const SHOTS = [
     c.poly([[0, 330], [300, 330], ...Array.from({ length: 11 }, (_, i) => [[300 + i * 46, 330 + i * 23], [300 + (i + 1) * 46, 330 + i * 23]]).flat(), [806, 600], [0, 600]], P.conc3);
     for (let i = 0; i < 11; i++) c.rect(300 + i * 46, 330 + i * 23, 46, 4, P.conc);
     railing(c, 300, 330, 806, 583, 90, '#2b2e30');
-    const u = seg(t, 2.2, d - 1), x = lerp(220, 860, u), y = x < 300 ? 330 : Math.min(600, 330 + (x - 300) / 2);
-    const k = kan(c, { x, y, s: 1.05, walk: t * Math.PI / .7, amp: u > 0 && u < 1 ? .55 : 0, armA: .55 + nz(t * .8) * .35 });
+    const u = seg(t, 2.6, 17.3), x = lerp(220, 860, u), y = x < 300 ? 330 : Math.min(600, 330 + (x - 300) / 2);
+    const k = kan(c, { x, y, s: 1.05, walk: (t - 2.6) * Math.PI / .93, amp: u > 0 && u < 1 ? .55 : 0, armA: .55 + nz(t * .8) * .35 });
     if (on) { beam(c, ...k.tip, k.ang, { len: 760, k: .97 }); pool(c, k.head[0], k.head[1] + 30, 90, { k: .25 }); }
     c.pop(); darkness(c, on ? .97 : 1);
   } },
@@ -207,9 +218,16 @@ const SHOTS = [
     const mv = M.mv ?? 99, u = ease(seg(t, mv, mv + 3.5)), sc = lerp(.42, .05, u);
     const bx = vx + 40 * (1 - u), by = vy + 70 * sc;
     c.push(); c.move(bx, by); c.zoom(sc * lerp(1, .6, u), sc * lerp(1, .35, u));
-    ell(c, 0, 0, 220, 110, P.thingD); ell(c, -60, -20, 140, 80, P.thing); ell(c, 90, 10, 120, 70, P.thing);
-    c.curve([[-180, 40], [-60, 80], [40, 50], [160, 90]], P.thingD, 18); ell(c, -40, -50, 60, 16, 'rgba(255,255,255,.35)');
-    for (let i = 0; i < 5; i++) c.curve([[150, 60 + i * 8], [200, 70 + i * 10], [250, 60 + i * 14]], P.thing, 9);
+    // a heap of loose folded skin: overlapping slack folds, creases, a limp arm with long fingers
+    const br = Math.sin(t * 1.3) * 4;
+    c.curve([[-250, 80], [-230, -10], [-120, -70 - br], [20, -60], [150, -80 + br], [250, -10], [240, 90]], 'none', 0, P.thingD, true);
+    c.curve([[-200, 40], [-150, -40], [-40, -55 - br], [40, -20], [10, 50], [-120, 70]], 'none', 0, P.thing, true);
+    c.curve([[30, 60], [60, -30], [160, -60 + br], [220, 0], [180, 70]], 'none', 0, P.thing, true);
+    for (const cr of [[[-170, 10], [-90, -10], [-20, 20]], [[60, 10], [120, -10], [190, 20]], [[-60, 60], [0, 30], [60, 70]]]) c.curve(cr, 'rgba(70,64,54,.7)', 6);
+    c.curve([[-80, -30], [-40, -45], [10, -35]], 'rgba(250,248,240,.45)', 6);
+    c.curve([[200, 40], [280, 90], [360, 70], [430, 110]], P.thing, 26);
+    for (let i = 0; i < 5; i++) c.curve([[430, 110], [470 + i * 4, 100 + i * 12], [520 + i * 6, 90 + i * 22 + Math.sin(t * 2 + i) * 4]], P.thing, 8);
+    ell(c, -150, 10, 9, 7, 'rgba(90,60,55,.5)'); ell(c, 90, -30, 7, 5, 'rgba(90,60,55,.45)');
     c.pop();
     const ang = Math.atan2(vy - 900, vx - 700);
     beam(c, 700, 900, ang, { len: 900, sp: .3, k: .97 });
@@ -225,12 +243,15 @@ const SHOTS = [
     c.line(-10, 300, 560, 300, '#585c5c', 4); c.line(-10, 410, 560, 410, '#585c5c', 4); c.line(840, 300, W + 10, 300, '#585c5c', 4); c.line(840, 410, W + 10, 410, '#585c5c', 4);
     // the mass: a chain of soft blobs, each squashed to the tube height where it is
     const head = lerp(150, 1500, eio(p));
-    for (let i = 0; i < 9; i++) {
-      const x = head - i * 30, h = Math.min(tubeH(x), 106) * .48, w = 34 + Math.sin(i * 1.7 + t * 3) * 4 + (110 - h * 2) * .5;
-      if (x < -60 || x > W + 60) continue;
-      ell(c, x, 355 + (tubeH(x) < 60 ? 0 : 6), w, h, P.thing); ell(c, x + 4, 355 + h * .45, w * .9, h * .4, 'rgba(110,104,92,.45)');
+    const len = 300, n = 24, top = [], bot = [], hl = [];
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, x = head - u * len, prof = Math.sin(Math.min(1, u * 1.15) * Math.PI) ** .6 * (1 - u * .25) + .08; // fat body, tapering tail
+      const room = (tubeH(x) / 2 - 3), hh = Math.min(room, 50 * prof) + Math.sin(u * 12 + t * 4) * 1.5, cy = 355 + (room > 40 ? 50 - hh : 0); // rests on the duct floor, pressed flat in the narrow part
+      top.push([x, cy - hh]); bot.push([x, cy + hh]); hl.push([x, cy - hh * .55]);
     }
-    c.push(); c.alpha = .4; for (let i = 0; i < 6; i++) { const x = head - i * 50; if (x > 0 && x < W) c.line(x - 20, 355 - 16, x + 10, 355 - 22, '#fff', 3); } c.pop();
+    c.curve([...top, ...bot.reverse()], 'none', 0, P.thing, true);
+    c.curve(bot.slice().reverse().map(([x, y]) => [x, y - 6]), 'rgba(110,104,92,.55)', 10);
+    c.push(); c.alpha = .45; c.curve(hl.slice(2, n - 4), '#f4f1e8', 3); c.pop();
     slimeTrail(c, 0, Math.max(0, head - 260), 404, t, .7);
     beam(c, -40, 355, 0, { len: 900, sp: .09, k: .9 });
     pool(c, head - 100, 355, 300, { k: .35 });
@@ -286,6 +307,12 @@ const SHOTS = [
     c.rect(-600, -600, 60, 1160, 'rgba(0,0,0,.25)'); // the corner where wall meets wall
     const k = kan(c, { x: 60, y: 560, s: 1.05, dir: -1, armA: .55, headUp: -lerp(0, .5, u), shake: .3, t });
     beam(c, ...k.tip, k.ang, { len: 700, k: .95 * flick(t, .6) });
+    // pale fingertips curling over the edge where the wall meets the ceiling, barely caught by stray light
+    const fk = seg(u, .55, 1);
+    if (fk > 0) {
+      for (let i = 0; i < 4; i++) { const x = -70 + i * 15, L = 22 + i % 2 * 8 + Math.sin(t * 1.4 + i) * 5 * fk; c.curve([[x, 34], [x + 3, 40 + L * .5], [x - 2 + Math.sin(t + i) * 3, 40 + L]], P.thing, 6); }
+      pool(c, -40, 60, 120, { k: .28 * fk, haze: 0 });
+    }
     c.pop(); darkness(c, .97);
   } },
 { pt: 3, cam: 'Low angle จากด้านหลัง: กานต์เงยหน้าขึ้น ยกไฟฉายส่องไปที่มุมเพดาน', amb: { drone: .8 }, grow: .6,
@@ -301,15 +328,17 @@ const SHOTS = [
 { pt: 3, cam: 'Low angle เปิดเผยร่าง: สิ่งนั้นเกาะพับตัวซ้อนเป็นชั้นอยู่ในมุมอับใต้ฝ้าเพดาน คอพับย้อนไปด้านหลัง', amb: { drone: .85 }, grow: 1,
   seq: [{ a: 'hit', g: .65 }, { w: 1.6 }, { s: 'ไม่... แขนมัน...', who: KAN }, { w: 1 }, { s: 'ร่างนั้นเกาะอยู่ตรงมุมอับ แขนยาวผิดสัดส่วนพับงอซ้อนกันเป็นชั้นๆ เหมือนกระดาษที่ถูกพับทบไปมา' }, { a: 'breath_dry', g: .45, fx: 'room' }, { s: 'หัวเอียงตกมาแนบกับหัวไหล่จนคอพับย้อนไปด้านหลังโดยไม่หัก' }, { w: 1.5 }],
   draw(c, t, p, M, d) {
-    c.push(); cam(c, 140, 140, lerp(1.9, 2.25, ease(p)), .12);
-    c.rect(-200, -300, 900, 900, P.wall); stains(c, -200, 0, 900, 600, 77, 14);
-    c.poly([[-200, -300], [700, -300], [700, 6], [0, 0], [-200, 10]], P.ceil);
-    c.rect(-200, 0, 200, 600, P.wall2);
-    c.line(0, 0, 700, 6, 'rgba(0,0,0,.4)', 4); c.line(0, 0, 0, 600, 'rgba(0,0,0,.4)', 4);
-    thing(c, wobble(POSE.fold, t, 1.6));
+    const z = lerp(1, 1.12, ease(p)), vx = 640, vy = 250;
+    c.push(); cam(c, vx, vy + 60, z, .05);
+    c.poly([[-300, -400], [1600, -400], [vx, vy]], P.ceil);                 // ceiling
+    c.poly([[-300, -400], [vx, vy], [vx, 1200], [-300, 1200]], P.wall);     // left wall
+    c.poly([[1600, -400], [vx, vy], [vx, 1200], [1600, 1200]], P.wall2);    // right wall
+    stains(c, -200, 320, 820, 500, 77, 10); stains(c, 660, 320, 820, 500, 79, 10);
+    for (const [ax, ay] of [[-300, -400], [1600, -400], [vx, 1200]]) c.line(vx, vy, ax, ay, 'rgba(0,0,0,.45)', 4);
+    c.push(); c.move(vx, vy); c.zoom(2.5); c.turn(.78); c.move(-60, -40); thing(c, wobble(POSE.fold, t, 1.6)); c.pop();
     const fl = flick(t, .5);
-    beam(c, 160, 760, -Math.PI / 2 - .08 + nz(t * .5) * .05, { len: 800, sp: .22, k: .97 * fl });
-    pool(c, 110, 90, 150, { k: .5 * fl });
+    beam(c, vx - 40, 980, -Math.PI / 2 + .04 + nz(t * .5) * .05, { len: 950, sp: .2, k: .97 * fl, spill: 0 });
+    pool(c, vx, vy + 80, 240, { k: .55 * fl });
     c.pop(); darkness(c, .97);
   } },
 { pt: 3, cam: 'Extreme close-up: ใบหน้าซีดขาวไม่มีคิ้ว ดวงตาเบิกกว้างจ้องลงมา มุมปากค่อยๆ ฉีกกว้างเกินขากรรไกร', amb: { drone: .9 }, grow: .8,
@@ -353,11 +382,12 @@ const SHOTS = [
     beam(c, 230, 720, -Math.PI / 2 - .25, { len: 760, sp: .3, k: .92 * flick(t, .55) });
     c.pop(); darkness(c, .96);
   } },
-{ pt: 3, cam: 'กานต์ถอยหลังไปชนราวบันได ตะโกนอย่างตื่นตระหนก แล้วหันหลังวิ่งหนี', amb: { drone: .75 }, grow: .6,
-  seq: [{ a: 'breath_kan', g: .8 }, { w: 1.4 }, { s: 'อย่าเข้ามานะ! แกเป็นตัวอะไร!', who: KAN }, { m: 'run' }, { a: 'run_stairs', g: 1, fx: 'room' }, { w: 2.5 }],
+{ pt: 3, cam: 'กานต์ถอยหลังไปชนราวบันได ตะโกนอย่างตื่นตระหนก แล้วหันหลังวิ่งหนี', amb: { drone: .75 },
+  grow: .05, seq: [{ a: 'breath_kan', g: .8 }, { w: 1.4 }, { w: 1, grow: 1 }, { s: 'อย่าเข้ามานะ! แกเป็นตัวอะไร!', who: KAN }, { m: 'run' }, { a: 'run_stairs', g: 1, fx: 'room' }, { w: 2.5 }],
   draw(c, t, p, M, d) {
     const rn = M.run ?? 99;
-    c.push(); cam(c, 640, 420, 1.05, -.04);
+    const rr = ease(seg(t, rn, rn + 2.4));
+    c.push(); cam(c, lerp(560, 1000, rr), lerp(420, 330, rr), 1.05, -.04);
     landing(c, t);
     const bk = ease(seg(t, 0, 1.6)), running = seg(t, rn + .2, rn + 2.2);
     const kx = running > 0 ? lerp(760, 1250, running) : lerp(470, 760, bk), ky = kx > 980 ? 560 - (kx - 980) / 2 : 560;
@@ -366,14 +396,16 @@ const SHOTS = [
     beam(c, ...k.tip, k.ang, { len: 800, k: .94 * flick(t, .6) });
     c.pop(); darkness(c, .96);
   } },
-{ pt: 3, cam: 'วิ่งหนีขึ้นบันได ลำแสงไฟฉายสะบัดไปมา เงาของร่างไร้กระดูกไหลตามมาบนผนัง', amb: { drone: .75 }, grow: .5,
+{ pt: 3, cam: 'วิ่งหนีขึ้นบันได ลำแสงไฟฉายสะบัดไปมา ร่างไร้กระดูกไหลยืดตัวไล่ตามมาตามขั้นบันได', amb: { drone: .75 }, grow: .5,
   seq: [{ a: 'run_stairs', g: .9, fx: 'room' }, { w: 2 }, { a: 'wet_slide', g: .7, fx: 'room' }, { a: 'heart', g: .6 }, { w: 3.5 }],
   draw(c, t, p, M, d) {
     const u = seg(t, 0, d - .5), kx = lerp(980, 1500, u), ky = 560 - (kx - 980) / 2;
     c.push(); cam(c, kx - 60, ky - 80, 1.25, -.1);
     landing(c, t);
-    const sx = lerp(700, kx - 160, ease(seg(t, .8, d)));
-    c.push(); c.alpha = .55; c.move(sx, ky + 40); c.zoom(1.3, .7); c.turn(-.3); c.move(-170, -560); thing(c, wobble(POSE.stand, t * 2, 5), { mono: '#0c0c0c' }); c.pop();
+    // it flows up the steps behind him, stretched flat along the stairs, gaining
+    const sx = kx - lerp(560, 230, ease(seg(t, .5, d))), sy = sx > 980 ? 560 - (sx - 980) / 2 : 560;
+    c.push(); c.move(sx, sy); c.turn(1.12 + Math.sin(t * 3) * .05); c.zoom(.85, .85); c.move(-170, -560); thing(c, wobble(POSE.stand, t * 1.6, 6)); c.pop();
+    pool(c, sx + 60, sy - 60, 170, { k: .38, haze: 0 });
     const k = kan(c, { x: kx, y: ky, s: 1.05, dir: 1, run: 1, walk: t * 10, amp: 1, armA: Math.sin(t * 6) * 1.1, t });
     beam(c, ...k.tip, k.ang, { len: 800, k: .95 * flick(t, .7) });
     c.pop(); darkness(c, .97);
@@ -381,33 +413,33 @@ const SHOTS = [
 
 // ===== PART 4 · 07:00–09:00 =====
 { pt: 4, cam: 'ห้องเก็บของชั้นบนสุด: กานต์กระแทกปิดประตู ลงกลอน ยันเก้าอี้เหล็กใต้ลูกบิด แล้วหลบหลังกองลังกระดาษ', amb: { rain_int: .3, drone: .5 }, grow: .6,
-  tail: .6, seq: [{ a: 'door_lock', g: .9, fx: 'room', at: .5 }, { a: 'chair', g: .9, fx: 'room', at: 2.1 }, { a: 'boxes', g: .8, fx: 'room', at: 3.7 }, { w: .8 }, { s: 'ผมวิ่งหนีเข้าไปขังตัวเองในห้องเก็บของเล็กๆ ชั้นบนสุด' }, { a: 'breath_kan', g: .55 }, { s: 'ล็อกกลอนประตูแน่นหนา ยันเก้าอี้เหล็กไว้ใต้ลูกบิด แล้วนั่งตัวสั่นอยู่หลังกองลังกระดาษ' }],
+  tail: .6, seq: [{ a: 'door_lock', g: .9, fx: 'room', at: .5 }, { a: 'chair', g: .9, fx: 'room', at: 2.1 }, { a: 'boxes', g: .8, fx: 'room', at: 5.2 }, { w: .8 }, { s: 'ผมวิ่งหนีเข้าไปขังตัวเองในห้องเก็บของเล็กๆ ชั้นบนสุด' }, { a: 'breath_kan', g: .55 }, { s: 'ล็อกกลอนประตูแน่นหนา ยันเก้าอี้เหล็กไว้ใต้ลูกบิด แล้วนั่งตัวสั่นอยู่หลังกองลังกระดาษ' }],
   draw(c, t, p, M, d) {
     c.push(); cam(c, 640, 400, 1);
     storeroom(c);
     const shut = ease(seg(t, .1, .6));
     if (shut < 1) { c.rect(260, 400, 200, 220, '#050505'); c.rect(260, 400, lerp(30, 200, shut), 216, P.wood); }
-    else door(c, 260, 620, 200, 220);
-    const ch = ease(seg(t, 2.1, 3.3)); chair(c, lerp(620, 470, ch), 620, 1, lerp(0, -.42, ch));
+    else door(c, 260, 620, 200, 220, { boltX: ease(seg(t, 1.9, 2.1)) }); // bolt slides home with the clip's second clack
+    const ch = ease(seg(t, 2.4, 4.1)); // matches the scrape in the chair clip chair(c, lerp(620, 470, ch), 620, 1, lerp(0, -.42, ch));
     const go = seg(t, 3.5, 5.6), sitT = seg(t, 5.2, 6.2);
-    const kx = go < 1 ? lerp(520, 880, ease(go)) : 880 + (1 - sitT) * 0;
+    const kx = lerp(520, 920, ease(go));
     const k = sitT > .5
-      ? kan(c, { x: 860, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .6, t })
+      ? kan(c, { x: 920, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .6, t })
       : kan(c, { x: t < 3.5 ? lerp(330, 520, seg(t, 0, 2)) : kx, y: 620, s: 1.05, dir: t < 3.5 ? -1 : 1, walk: t * 6, amp: go > 0 && go < 1 ? .6 : 0, armA: .35 + nz(t * 2) * .3, crouch: t > 1 && t < 3.5 ? .3 : 0 });
     storeBoxes(c);
-    if (sitT > .5) { c.rect(740, 604, 30, 12, '#2f3336', 3); beam(c, 740, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 * flick(t, .2) }); pool(c, 360, 520, 180, { k: .45 }); }
+    if (sitT > .5) { c.rect(612, 604, 30, 12, '#2f3336', 3); pool(c, 920, 520, 170, { k: .45 }); beam(c, 612, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 * flick(t, .2) }); pool(c, 360, 520, 180, { k: .45 }); }
     else beam(c, ...k.tip, k.ang, { len: 760, k: .92 * flick(t, .4) });
     c.pop(); darkness(c, .96);
   } },
 { pt: 4, cam: 'ความเงียบ: กานต์นั่งตัวสั่นหลังกองลัง ไฟฉายวางบนพื้นส่องไปที่ประตู', amb: { rain_int: .25, drone: .45 }, grow: 1,
   tail: .6, seq: [{ w: .8 }, { s: 'ข้างนอกเงียบสนิท... นานเกือบนาทีที่ผมคิดว่าตัวเองรอดแล้ว' }, { a: 'heart', g: .45 }, { w: 1.5, grow: 1 }],
   draw(c, t, p, M, d) {
-    c.push(); cam(c, lerp(700, 860, ease(p)), lerp(470, 500, p), lerp(1.3, 1.9, ease(p)));
+    c.push(); cam(c, lerp(700, 880, ease(p)), lerp(470, 510, p), lerp(1.3, 1.9, ease(p)));
     storeroom(c); door(c, 260, 620, 200, 220); chair(c, 470, 620, 1, -.42);
-    kan(c, { x: 860, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .5, t, headUp: .1 });
+    kan(c, { x: 920, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .5, t, headUp: .1 });
     storeBoxes(c);
-    c.rect(740, 604, 30, 12, '#2f3336', 3);
-    beam(c, 740, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 }); pool(c, 360, 520, 180, { k: .45 }); pool(c, 850, 500, 150, { k: .5 });
+    c.rect(612, 604, 30, 12, '#2f3336', 3);
+    beam(c, 612, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 }); pool(c, 360, 520, 180, { k: .45 }); pool(c, 920, 520, 170, { k: .5 });
     c.pop(); darkness(c, .96);
   } },
 { pt: 4, cam: 'กานต์เหลือบมองลงไปที่ช่องว่างใต้บานประตูสูงราวสามเซนติเมตร แล้วกระซิบทั้งน้ำตา', amb: { rain_int: .2, drone: .6 }, grow: .8,
@@ -438,7 +470,12 @@ const SHOTS = [
     c.rect(-100, -100, 1500, 270, P.wood2); c.rect(-100, 150, 1500, 22, P.wood); c.rect(-100, 172, 1500, 6, '#050505');
     const f0 = M.f0 ?? 99, fu = ease(seg(t, f0, (M.palm ?? 99) - .5)), pu = ease(seg(t, M.palm ?? 99, (M.palm ?? 99) + 6));
     // palm and wrist (flat, spread)
-    if (pu > 0) { c.path(`M${560} 176 Q${600} ${176 + 140 * pu} 640 ${176 + 160 * pu} Q${680} ${176 + 140 * pu} 720 176 Z`, P.thing); c.rect(600, 170, 80, 10 + 60 * pu, P.thingD); ell(c, 640, 176 + 60 * pu, 50 * pu, 20 * pu, 'rgba(255,255,255,.15)'); }
+    if (pu > 0) { // the wrist squeezes flat out of the gap and the palm spreads like a sheet of rubber
+      const by = 176 + 150 * pu;
+      c.curve([[598, 172], [590, 176 + 50 * pu], [552, 176 + 110 * pu], [575, by], [640, by + 18 * pu], [705, by], [728, 176 + 110 * pu], [690, 176 + 50 * pu], [682, 172]], 'none', 0, P.thing, true);
+      c.curve([[612, 178], [618, 176 + 60 * pu], [640, 176 + 90 * pu], [662, 176 + 60 * pu], [668, 178]], 'rgba(110,104,92,.4)', 5);
+      ell(c, 615, 176 + 95 * pu, 26 * pu, 10 * pu, 'rgba(255,255,255,.14)');
+    }
     for (let i = 0; i < 5; i++) {
       const x0 = 570 + i * 35, len = (i === 0 || i === 4 ? 150 : 200) * fu * (1 + .02 * Math.sin(t * 2 + i));
       if (len < 2) continue;
@@ -468,10 +505,10 @@ const SHOTS = [
       c.push(); c.move(380, 620); c.zoom(lerp(1.6, .95, r), sy * .95); c.move(-170, -560);
       thing(c, wobble({ ...POSE.stand, head: [208, 206, 26, .55 + (1 - r) * 1.2] }, t, 3 * (1 - r) + 1.2)); c.pop();
     }
-    kan(c, { x: 860, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .8, t });
+    kan(c, { x: 920, y: 620, s: 1.05, dir: -1, sit: 1, hug: 1, torch: false, shake: .8, t });
     storeBoxes(c);
-    c.rect(740, 604, 30, 12, '#2f3336', 3);
-    beam(c, 740, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 * flick(t, .35) }); pool(c, 380, 560, 200, { k: .45 });
+    c.rect(612, 604, 30, 12, '#2f3336', 3);
+    beam(c, 612, 610, Math.PI - .05, { len: 700, sp: .3, k: .9 * flick(t, .35) }); pool(c, 380, 560, 200, { k: .45 }); pool(c, 920, 520, 170, { k: .4 });
     c.pop(); darkness(c, .96);
   } },
 { pt: 4, cam: 'ระดับพื้น ระยะประชิด: หัวของมันเอียงจนแก้มแนบพื้น จ้องหน้ากานต์ใกล้ๆ แล้วตัดมืดสนิท', amb: { drone: .9 }, grow: .3,
@@ -489,7 +526,7 @@ const SHOTS = [
 { pt: 4, cam: 'เช้าวันรุ่งขึ้น: คนงานงัดประตูเข้ามา แสงเช้าส่องเข้าห้อง กองเสื้อผ้าทำงานพับเรียบร้อยกลางห้อง รองเท้าบูทหัวเหล็กวางข้างประตู', amb: { morning: .7 }, grow: 1,
   seq: [{ w: 1 }, { a: 'crowbar', g: 1.1, fx: 'room' }, { w: 2.4 }, { s: 'เช้าวันรุ่งขึ้น คนงานรื้อถอนงัดประตูห้องเก็บของเข้าไป...' }, { s: 'พวกเขาพบแค่กองเสื้อผ้าทำงานของผมพับซ้อนกันเป็นระเบียบอยู่กลางห้อง' }, { s: 'ส่วนรองเท้าบูทหัวเหล็กวางเรียงอยู่ข้างประตู...' }, { s: 'โดยไม่มีร่องรอยการต่อสู้ และไม่มีใครหาตัวผมเจออีกเลย' }, { w: .6 }],
   draw(c, t, p, M, d) {
-    const op = ease(seg(t, 2.6, 3.6));
+    const op = ease(seg(t, 4.3, 5.1)); // door bursts open on the crowbar clip's bang (≈3.5 s into it)
     c.push(); cam(c, lerp(600, 640, p), 430, lerp(1.05, 1.15, p));
     storeroom(c);
     c.rect(260, 400, 200, 220, '#c9cfd1'); c.rect(260, 400, lerp(200, 24, op), 216, P.wood);
