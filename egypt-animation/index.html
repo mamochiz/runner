@@ -837,6 +837,7 @@ addEventListener('keydown', e => {
 
 const view = $('view');
 function fit() {
+  if (RENDER) return;
   const h = innerHeight - 110, w = innerWidth - 30;
   const s = Math.max(.2, Math.min(h / 1300, w / 740));
   stage.style.transform = `scale(${s})`;
