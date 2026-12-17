@@ -3,7 +3,8 @@
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 const $ = id => document.getElementById(id);
 const AMB_SRC = { clock: 'sfx_clock', drip: 'sfx_drip', blinds: 'sfx_blinds', wind: 'sfx_wind', drone: '#drone', room: '#room' };
-let AC, master, buffers = {}, chains = {}, active = new Set(), ambs = {}, lipNodes = {};
+let AC, master, musBus, buffers = {}, chains = {}, active = new Set(), ambs = {}, lipNodes = {}, talking = 0;
+const DEF_GROW = .25; // share of a scene's spare time that an unmarked shot's tail takes
 let idx = 0, shotStart = 0, evPtr = 0, playing = false, started = false, ended = false, total = 0;
 
 // ---------- audio graph ----------
@@ -17,6 +18,7 @@ function buildAudio() {
   const room = node('Convolver', { buffer: ir(1.6, 4) }), roomRet = node('Gain', { gain: .3 }); chain(room, roomRet, master);
   const hall = node('Convolver', { buffer: ir(2.8, 3) }), hallRet = node('Gain', { gain: .6 }); chain(hall, hallRet, master);
   const dry = node('Gain'); dry.connect(master); const ds = node('Gain', { gain: .16 }); dry.connect(ds); ds.connect(room);
+  musBus = node('Gain', { gain: 1 }); musBus.connect(master);
   const vo = node('Gain', { gain: 1.05 }); chain(vo, node('BiquadFilter', { type: 'highpass', frequency: 70 }), master); // narrator: close & dry
   const ph = node('Gain'); chain(ph, node('BiquadFilter', { type: 'highpass', frequency: 380 }), node('BiquadFilter', { type: 'lowpass', frequency: 3200 }), node('WaveShaper', { curve: curve(2.2) }), node('Gain', { gain: .75 }), master);
   const far = node('Gain'), flp = node('BiquadFilter', { type: 'lowpass', frequency: 2400 }); chain(far, flp, node('Gain', { gain: .5 }), master); const fs = node('Gain', { gain: .8 }); flp.connect(fs); fs.connect(hall);
@@ -31,44 +33,60 @@ function buildAudio() {
 }
 async function loadAll(onProg) {
   const names = new Set(Object.values(AMB_SRC).filter(n => n[0] !== '#'));
+  SCENES.forEach(S => S.mus && names.add(S.mus));
   SHOTS.forEach(s => s.seq.forEach(e => { if (e.v) names.add(e.v); if (e.a) names.add(e.a); }));
   const list = [...names]; let done = 0;
   await Promise.all(list.map(async n => { const r = await fetch(`audio/${n}.mp3`); if (!r.ok) throw new Error(n); buffers[n] = await AC.decodeAudioData(await r.arrayBuffer()); onProg(++done, list.length); }));
 }
 // ---------- timeline layout from real durations ----------
-function layout() {
-  total = 0;
-  SHOTS.forEach(s => {
-    let cur = 0; const ev = [], m = {};
-    s.seq.forEach(e => {
-      if (e.w !== undefined) { if (e.m) m[e.m] = cur; cur += e.w; return; }
-      const at = cur; if (e.m) m[e.m] = at;
-      if (e.v) { ev.push({ ...e, t: at, fx: e.fx || (e.lip ? 'dry' : 'vo') }); cur = at + buffers[e.v].duration; if (e.m) m[e.m + '_end'] = cur; }
-      else ev.push({ ...e, t: at });
-    });
-    s.ev = ev; s.m = m; s.d = Math.max(s.min || 0, cur + (s.tail ?? 1)); s.start = total; total += s.d;
+function walk(s, unit) {
+  let cur = 0; const ev = [], m = {};
+  s.seq.forEach(e => {
+    if (e.w !== undefined) { if (e.m) m[e.m] = cur; cur += e.w + (e.grow ? e.grow * unit : 0); return; }
+    const at = cur; if (e.m) m[e.m] = at;
+    if (e.v) { ev.push({ ...e, t: at, fx: e.fx || (e.lip ? 'dry' : 'vo') }); cur = at + buffers[e.v].duration; if (e.m) m[e.m + '_end'] = cur; }
+    else ev.push({ ...e, t: at });
   });
+  s.ev = ev; s.m = m; s.d = Math.max(s.min || 0, cur + (s.tail ?? 1) + (s.grow ?? DEF_GROW) * unit);
+  return s.d;
+}
+function layout() {
+  // pass 1: natural length from the clips; pass 2: share each scene's spare time (script timecode − natural) by grow weight
+  SCENES.forEach(S => {
+    const shots = SHOTS.filter(s => s.sc === S.n);
+    const nat = shots.reduce((a, s) => a + walk(s, 0), 0);
+    const wsum = shots.reduce((a, s) => a + (s.grow ?? DEF_GROW) + s.seq.reduce((b, e) => b + (e.w !== undefined && e.grow ? e.grow : 0), 0), 0);
+    const unit = S.dur && wsum ? Math.max(0, S.dur - nat) / wsum : 0;
+    shots.forEach(s => walk(s, unit));
+  });
+  total = 0; SHOTS.forEach(s => { s.start = total; total += s.d; });
 }
 function playClip(e) {
   const buf = buffers[e.v || e.a]; if (!buf) return 0;
   const src = AC.createBufferSource(); src.buffer = buf; const g = AC.createGain(); g.gain.value = e.g ?? 1;
   src.connect(g); g.connect(chains[e.fx || 'dry']);
   if (e.lip) { const an = AC.createAnalyser(); an.fftSize = 512; g.connect(an); lipNodes[e.lip] = { an, data: new Float32Array(512), src }; }
-  src.start(); const rec = { src, g }; active.add(rec); src.onended = () => { active.delete(rec); if (e.lip && lipNodes[e.lip]?.src === src) delete lipNodes[e.lip]; };
+  if (e.v) duck(1);
+  src.start(); const rec = { src, g }; active.add(rec); src.onended = () => { active.delete(rec); if (e.v) duck(-1); if (e.lip && lipNodes[e.lip]?.src === src) delete lipNodes[e.lip]; };
   return buf.duration;
+}
+function duck(d) {
+  talking = Math.max(0, talking + d); const now = AC.currentTime, g = musBus.gain;
+  g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(talking ? .4 : 1, now + (talking ? .35 : 1.4));
 }
 function setAmb(name, gain, fade = .6) {
   const now = AC.currentTime; let a = ambs[name];
   if (!a && gain <= .0001) return;
-  if (!a) { const src = AC.createBufferSource(); src.buffer = buffers[AMB_SRC[name]]; src.loop = true; const g = AC.createGain(); g.gain.value = 0; src.connect(g); g.connect(master); src.start(now, Math.random() * (src.buffer.duration - .5)); a = ambs[name] = { src, g }; }
+  const isMus = name.startsWith('m_');
+  if (!a) { const src = AC.createBufferSource(); src.buffer = buffers[isMus ? name : AMB_SRC[name]]; src.loop = true; const g = AC.createGain(); g.gain.value = 0; src.connect(g); g.connect(isMus ? musBus : master); src.start(now, isMus ? 0 : Math.random() * (src.buffer.duration - .5)); a = ambs[name] = { src, g }; }
   a.g.gain.cancelScheduledValues(now); a.g.gain.setValueAtTime(a.g.gain.value, now); a.g.gain.linearRampToValueAtTime(gain, now + Math.max(.02, fade));
   if (gain <= .0001) { const old = a; setTimeout(() => { if (ambs[name] === old) { try { old.src.stop(); } catch (e) { } delete ambs[name]; } }, (fade + .2) * 1000); }
 }
-function applyAmb(s) { const want = s.amb || {}; Object.keys(ambs).forEach(n => { if (!(n in want)) setAmb(n, 0, .7); }); for (const n in want) setAmb(n, want[n], 1); }
+function applyAmb(s) { const want = { ...(s.amb || {}) }, S = SCENES[s.sc - 1]; if (S.mus && !s.noMus) want[S.mus] = S.mg ?? .55; Object.keys(ambs).forEach(n => { if (!(n in want)) setAmb(n, 0, .7); }); for (const n in want) setAmb(n, want[n], n.startsWith('m_') ? 2.5 : 1); }
 function killAll() {
   const now = AC.currentTime;
   active.forEach(r => { r.g.gain.cancelScheduledValues(now); r.g.gain.setValueAtTime(r.g.gain.value, now); r.g.gain.linearRampToValueAtTime(0, now + .03); try { r.src.stop(now + .05); } catch (e) { } });
-  active.clear(); lipNodes = {};
+  active.clear(); lipNodes = {}; talking = 0; musBus.gain.cancelScheduledValues(now); musBus.gain.setValueAtTime(1, now);
   for (const n in ambs) { const a = ambs[n]; a.g.gain.cancelScheduledValues(now); a.g.gain.setValueAtTime(a.g.gain.value, now); a.g.gain.linearRampToValueAtTime(0, now + .03); try { a.src.stop(now + .06); } catch (e) { } delete ambs[n]; }
   clearSubs();
 }
