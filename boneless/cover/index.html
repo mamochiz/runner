@@ -15,14 +15,16 @@ text{font-family:K,sans-serif}
 <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <linearGradient id="fadeL" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".97"/><stop offset=".42" stop-color="#000" stop-opacity=".85"/><stop offset=".62" stop-color="#000" stop-opacity="0"/></linearGradient>
-    <radialGradient id="vig" cx="900" cy="380" r="760" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient>
+    <radialGradient id="vig" cx="900" cy="380" r="760" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient>
+    <filter id="lift"><feComponentTransfer><feFuncR type="linear" slope="1.5"/><feFuncG type="linear" slope="1.45"/><feFuncB type="linear" slope="1.35"/></feComponentTransfer></filter>
     <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0"/></filter>
     <filter id="glow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <filter id="shake"><feTurbulence type="turbulence" baseFrequency=".02 .09" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
   </defs>
   <rect width="1280" height="720" fill="#000"/>
-  <!-- the creature's face, from shot 29 of the clip -->
-  <image href="face.jpg" x="180" y="-60" width="1500" height="844"/>
+  <!-- Karn, close-up from shot 12 of the clip, lifted out of the dark -->
+  <image href="karn.png" x="100" y="-170" width="1600" height="900" filter="url(#lift)"/>
+  <ellipse cx="900" cy="700" rx="520" ry="260" fill="#f3e3b0" opacity=".08"/>
   <rect width="1280" height="720" fill="url(#vig)"/>
   <rect width="1280" height="720" fill="url(#fadeL)"/>
   <!-- a thin red seam across the frame -->
@@ -32,7 +34,7 @@ text{font-family:K,sans-serif}
     <text x="58" y="300" font-size="178" font-weight="800" fill="#ece6da" filter="url(#glow)">มนุษย์</text>
     <text x="60" y="440" font-size="104" font-weight="800" fill="#d8302f" filter="url(#glow)">ที่ไม่มีกระดูก</text>
   </g>
-  <text x="66" y="528" font-size="34" font-weight="400" fill="#cfc8bb" font-style="italic">“...ข้างในนี้... อุ่นดีนะ...”</text>
+  <text x="66" y="528" font-size="34" font-weight="400" fill="#cfc8bb" font-style="italic">“มีคนอยู่ข้างใน...”</text>
   <text x="66" y="666" font-size="24" font-weight="400" fill="#8d877d" letter-spacing="1">แอนิเมชันพากย์ไทย · 9 นาที · ใส่หูฟังแล้วปิดไฟ</text>
   <rect width="1280" height="720" filter="url(#grain)"/>
 </svg>
