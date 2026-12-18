@@ -12,7 +12,7 @@ function tick() {
   if (window.__freeze) return requestAnimationFrame(tick);
   const t = running ? Math.min(DUR, AC.currentTime - t0) : 1.95;
   if (running) { while (fired < CUES.length && CUES[fired].at <= t) play(CUES[fired++].a); prog.style.width = t / DUR * 100 + '%'; }
-  frameG.innerHTML = render(t);
+  render(t);
   if (running && t >= DUR) { running = false; btn.textContent = '↻ เล่นอีกครั้ง'; btn.style.display = ''; }
   requestAnimationFrame(tick);
 }
@@ -20,6 +20,6 @@ btn.onclick = async () => {
   btn.disabled = true; if (!AC) { btn.textContent = 'กำลังโหลด…'; try { await load(); } catch (e) { btn.textContent = 'โหลดเสียงไม่สำเร็จ'; return; } }
   await AC.resume(); btn.disabled = false; btn.style.display = 'none'; t0 = AC.currentTime; fired = 0; running = true;
 };
-window.__render = t => { frameG.innerHTML = render(t); };
+window.__render = t => render(t);
 requestAnimationFrame(tick);
 }
