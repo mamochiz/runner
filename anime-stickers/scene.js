@@ -1,5 +1,5 @@
 // ===== Motion-comic version of the reference illustration: 10 s =====
-// The artwork itself is the picture. Each sticker is cut out with a soft-edged SVG mask and pops,
+// The artwork itself is the picture. Each sticker is a soft-edged piece cut from it that pops,
 // the camera travels from sticker to sticker, and vector effects (flames, Z's, hearts, sparkles, a wink) move on top.
 const W = 1211, H = 1299, DUR = 10, IMG = 'ref.jpg';
 const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -20,6 +20,8 @@ const PIECES = {
   sleep: { at: 7.8, poly: [[830, 880], [960, 800], [1080, 770], [1211, 760], [1211, 1120], [1050, 1112], [930, 1090], [850, 1010]] },
   thumb: { at: 1.5, poly: [[270, 1000], [330, 900], [400, 788], [472, 788], [502, 880], [560, 1000], [660, 1060], [680, 1299], [190, 1299], [250, 1150]], pivot: [400, 1270] },
 };
+// pre-cut, soft-edged pieces (pieces/*.webp, cut from the artwork along each outline): their box in image pixels
+const BOX = { shock: [0, 0, 705, 445], angry: [940, 285, 1211, 807], happy: [0, 521, 360, 934], cat: [0, 881, 335, 1299], sip: [845, 0, 1166, 320], sleep: [816, 746, 1211, 1135], thumb: [175, 773, 696, 1299] };
 for (const k in PIECES) { const p = PIECES[k].poly; PIECES[k].c = PIECES[k].pivot || [p.reduce((a, q) => a + q[0], 0) / p.length, p.reduce((a, q) => a + q[1], 0) / p.length]; }
 // camera stops: [time, centre x, centre y, zoom]
 const CAM = [[0, 570, 640, 2.0], [1.3, 570, 700, 1.5], [2.2, 300, 230, 1.55], [3.4, 1060, 540, 1.6], [4.6, 190, 720, 1.6], [5.6, 170, 1110, 1.6], [6.6, 1000, 170, 1.6], [7.6, 1030, 950, 1.55], [8.7, 605, 650, 1.0], [10, 605, 650, 1.04]];
@@ -41,13 +43,12 @@ const NS = 'http://www.w3.org/2000/svg';
 let root, pieceEls = {}, fxEl, fadeEl;
 function buildScene(svg) {
   const defs = svg.querySelector('defs');
-  let d = '<filter id="feather" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="6"/></filter><filter id="soft" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="1.6"/></filter><linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eea06b"/><stop offset=".45" stop-color="#fbb27b"/><stop offset="1" stop-color="#fcb57e"/></linearGradient>';
-  for (const k in PIECES) d += `<mask id="m_${k}" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><polygon points="${PIECES[k].poly.map(p => p.join(',')).join(' ')}" fill="#fff" filter="url(#feather)"/></mask>`;
+  let d = '<filter id="soft" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="1.6"/></filter><linearGradient id="skinG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eea06b"/><stop offset=".45" stop-color="#fbb27b"/><stop offset="1" stop-color="#fcb57e"/></linearGradient>';
   defs.insertAdjacentHTML('beforeend', d);
   root = document.createElementNS(NS, 'g'); svg.querySelector('#frame').appendChild(root);
   root.insertAdjacentHTML('beforeend', `<image href="${IMG}" width="${W}" height="${H}"/>`);
   for (const k of ['shock', 'sip', 'angry', 'happy', 'sleep', 'cat', 'thumb']) {
-    const g = document.createElementNS(NS, 'g'); g.innerHTML = `<image href="${IMG}" width="${W}" height="${H}" mask="url(#m_${k})"/>`; root.appendChild(g); pieceEls[k] = g;
+    const g = document.createElementNS(NS, 'g'); const [x0, y0, x1, y1] = BOX[k]; g.innerHTML = `<image href="pieces/${k}.webp" x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"/>`; root.appendChild(g); pieceEls[k] = g;
   }
   fxEl = document.createElementNS(NS, 'g'); root.appendChild(fxEl);
   fadeEl = document.createElementNS(NS, 'rect'); fadeEl.setAttribute('width', W); fadeEl.setAttribute('height', H); fadeEl.setAttribute('fill', '#fff'); svg.querySelector('#frame').appendChild(fadeEl);
