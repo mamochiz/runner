@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>ปก — มนุษย์ที่ไม่มีกระดูก</title>
+<style>
+@font-face{font-family:K;src:url(kanit-800.woff2) format('woff2');font-weight:800}
+@font-face{font-family:K;src:url(kanit-400.woff2) format('woff2');font-weight:400}
+html,body{margin:0;background:#000}
+svg{display:block;width:100vw;height:auto;max-width:1280px;margin:auto}
+text{font-family:K,sans-serif}
+</style>
+</head>
+<body>
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="fadeL" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".97"/><stop offset=".42" stop-color="#000" stop-opacity=".85"/><stop offset=".62" stop-color="#000" stop-opacity="0"/></linearGradient>
+    <radialGradient id="vig" cx="900" cy="380" r="760" gradientUnits="userSpaceOnUse"><stop offset=".45" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></radialGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="7"/><feColorMatrix values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .09 0"/></filter>
+    <filter id="glow" x="-20%" y="-40%" width="140%" height="180%"><feGaussianBlur stdDeviation="10" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+    <filter id="shake"><feTurbulence type="turbulence" baseFrequency=".02 .09" numOctaves="1" seed="3"/><feDisplacementMap in="SourceGraphic" scale="7"/></filter>
+  </defs>
+  <rect width="1280" height="720" fill="#000"/>
+  <!-- the creature's face, from shot 29 of the clip -->
+  <image href="face.jpg" x="180" y="-60" width="1500" height="844"/>
+  <rect width="1280" height="720" fill="url(#vig)"/>
+  <rect width="1280" height="720" fill="url(#fadeL)"/>
+  <!-- a thin red seam across the frame -->
+  <path d="M0 610 L1280 586" stroke="#8c1418" stroke-width="3" opacity=".7"/>
+  <text x="64" y="118" font-size="30" font-weight="400" fill="#b9b2a6" letter-spacing="3">เรื่องเล่าสยองขวัญ · ตึกแถวร้างก่อนรื้อถอน</text>
+  <g filter="url(#shake)">
+    <text x="58" y="300" font-size="178" font-weight="800" fill="#ece6da" filter="url(#glow)">มนุษย์</text>
+    <text x="60" y="440" font-size="104" font-weight="800" fill="#d8302f" filter="url(#glow)">ที่ไม่มีกระดูก</text>
+  </g>
+  <text x="66" y="528" font-size="34" font-weight="400" fill="#cfc8bb" font-style="italic">“...ข้างในนี้... อุ่นดีนะ...”</text>
+  <text x="66" y="666" font-size="24" font-weight="400" fill="#8d877d" letter-spacing="1">แอนิเมชันพากย์ไทย · 9 นาที · ใส่หูฟังแล้วปิดไฟ</text>
+  <rect width="1280" height="720" filter="url(#grain)"/>
+</svg>
+</body>
+</html>
